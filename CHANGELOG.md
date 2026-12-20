@@ -18,6 +18,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); vers
   `Retry-After` en vez de colgarla. En el log, `espera=2.4s` dice cuánto esperó. Se ajusta con
   `SEARCHGIRL_RITMO` (`0` lo apaga) y `SEARCHGIRL_RITMO_ESPERA_MAX`.
 
+### Seguridad
+- `go-jose` pasa a 4.1.6 (lo usa el inicio de sesión federado): corrige tres fallas publicadas
+  que permitían colgar o tirar el proceso con un token armado a propósito.
+- La imagen se compila con Go 1.26.12 y `golang.org/x/net` 0.64.0: corrigen tres fallas de
+  `net/http` (consumo excesivo de CPU y una conexión por proxy HTTPS mal reutilizada).
+
 ## [0.6.7] — 2026-11-25
 
 ### Corregido
