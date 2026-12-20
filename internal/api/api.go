@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -268,7 +269,14 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 // upstreamErr handles a backend/network failure: the detailed error goes to
 // the server log (for the operator running `docker logs`), the client gets a
 // generic 502 — no internal URLs, no SSRF logic, no SearXNG config hints.
+// Si la fila del ritmo está llena es un 503 con Retry-After: el cliente puede
+// volver a probar, no es una falla.
 func upstreamErr(w http.ResponseWriter, op string, err error) {
+	if errors.Is(err, search.ErrOcupado) {
+		w.Header().Set("Retry-After", "30")
+		writeErr(w, http.StatusServiceUnavailable, search.ErrOcupado.Error())
+		return
+	}
 	fmt.Fprintf(os.Stderr, "searchgirl api: %s failed: %v\n", op, err)
 	writeErr(w, http.StatusBadGateway, "el servicio de búsqueda no está disponible por el momento")
 }

@@ -40,6 +40,10 @@ services:
       # Motores que se consultan sin idioma, aparte (DuckDuckGo pide CAPTCHA
       # con idioma). Vacío = duckduckgo; "-" = ninguno.
       SEARCHGIRL_SIN_IDIOMA: ${SEARCHGIRL_SIN_IDIOMA:-}
+      # Ritmo: como mucho una búsqueda a SearXNG cada tanto (vacío = 3s; 0 = sin
+      # ritmo) y lo más que una espera su turno (vacío = 60s).
+      SEARCHGIRL_RITMO: ${SEARCHGIRL_RITMO:-}
+      SEARCHGIRL_RITMO_ESPERA_MAX: ${SEARCHGIRL_RITMO_ESPERA_MAX:-}
       # Detrás de un reverse proxy: sus IPs/CIDRs para que el rate limit use
       # la IP real del cliente (X-Forwarded-For). Ej: 172.16.0.0/12
       SEARCHGIRL_TRUSTED_PROXIES: ${SEARCHGIRL_TRUSTED_PROXIES:-}

@@ -45,6 +45,10 @@ type Service struct {
 	// bien sin ella. Sólo aplica si el motor está en la categoría (o se pidió
 	// por engines) y la búsqueda tiene idioma; nil = nunca.
 	NoLanguageEngines []string
+
+	// Ritmo dosifica las búsquedas que salen a SearXNG (ver ritmo.go). nil =
+	// sin ritmo.
+	Ritmo *Ritmo
 }
 
 // FromEnv builds the service the way the container runs it:
@@ -55,6 +59,8 @@ type Service struct {
 //	SEARCHGIRL_SAFESEARCH        default safesearch 0|1|2 (default 0)
 //	SEARCHGIRL_SEARXNG_TOKENS    motores privados por cliente: nombre:token,...
 //	SEARCHGIRL_SIN_IDIOMA        motores que se consultan sin idioma (default duckduckgo; "-" = ninguno)
+//	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)
+//	SEARCHGIRL_RITMO_ESPERA_MAX  lo más que un pedido espera turno antes de rechazarse (default 60s)
 func FromEnv() *Service {
 	base := os.Getenv("SEARXNG_URL")
 	if base == "" {
@@ -98,7 +104,27 @@ func FromEnv() *Service {
 		Log:             os.Stderr,
 
 		NoLanguageEngines: ParseEngineList(os.Getenv("SEARCHGIRL_SIN_IDIOMA"), "duckduckgo"),
+		Ritmo: &Ritmo{
+			Intervalo: envDuration("SEARCHGIRL_RITMO", 3*time.Second),
+			EsperaMax: envDuration("SEARCHGIRL_RITMO_ESPERA_MAX", time.Minute),
+		},
 	}
+}
+
+// envDuration lee una duración ("3s", "500ms"); "0" la apaga. Vacía o mal
+// escrita da def.
+func envDuration(name string, def time.Duration) time.Duration {
+	v := strings.TrimSpace(os.Getenv(name))
+	if v == "" {
+		return def
+	}
+	if v == "0" {
+		return 0
+	}
+	if d, err := time.ParseDuration(v); err == nil && d >= 0 {
+		return d
+	}
+	return def
 }
 
 // ParseEngineList lee una lista de motores separados por comas. Vacía da def;
@@ -175,8 +201,13 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		strings.Join(params.Tokens, ","))
 	caller := CallerFrom(ctx)
 	val, cached, err := s.SearchCache.Do(key, func() (any, error) {
+		espera, err := s.Ritmo.Esperar(ctx)
+		if err != nil {
+			s.logSearch(caller, params, nil, espera, err)
+			return nil, err
+		}
 		resp, err := s.searchSplit(ctx, params)
-		s.logSearch(caller, params, resp, err)
+		s.logSearch(caller, params, resp, espera, err)
 		return resp, err
 	})
 	if err != nil {
@@ -284,8 +315,9 @@ func without(list, drop []string) []string {
 //
 // motores cuenta en cuántos resultados aparece cada motor (un resultado
 // puede venir de varios). Sirve para ver desde el log si un motor privado
-// pago, como braveapi, se consultó y respondió.
-func (s *Service) logSearch(caller string, p searx.Params, resp *searx.Response, err error) {
+// pago, como braveapi, se consultó y respondió. Si esperó turno por el ritmo,
+// termina con espera=2.4s.
+func (s *Service) logSearch(caller string, p searx.Params, resp *searx.Response, espera time.Duration, err error) {
 	if s.Log == nil {
 		return
 	}
@@ -298,8 +330,12 @@ func (s *Service) logSearch(caller string, p searx.Params, resp *searx.Response,
 	}
 	head := fmt.Sprintf("searchgirl: busqueda cliente=%s privados=%s categoria=%s pagina=%d",
 		caller, privados, p.Category, p.Page)
+	tail := ""
+	if espera > 0 {
+		tail = fmt.Sprintf(" espera=%.1fs", espera.Seconds())
+	}
 	if err != nil {
-		fmt.Fprintf(s.Log, "%s error=%q\n", head, err.Error())
+		fmt.Fprintf(s.Log, "%s error=%q%s\n", head, err.Error(), tail)
 		return
 	}
 	count := map[string]int{}
@@ -325,7 +361,7 @@ func (s *Service) logSearch(caller string, p searx.Params, resp *searx.Response,
 	if m == "" {
 		m = "-"
 	}
-	fmt.Fprintf(s.Log, "%s resultados=%d motores=%s fallaron=%s\n", head, len(resp.Results), m, fallaron)
+	fmt.Fprintf(s.Log, "%s resultados=%d motores=%s fallaron=%s%s\n", head, len(resp.Results), m, fallaron, tail)
 }
 
 func (s *Service) Suggest(ctx context.Context, q string) ([]string, error) {

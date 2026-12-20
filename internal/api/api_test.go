@@ -116,3 +116,31 @@ func TestConfigShape(t *testing.T) {
 		t.Errorf("llm block = %v", out["llm"])
 	}
 }
+
+// Con la fila del ritmo llena, la búsqueda da 503 con Retry-After, no un 502.
+func TestSearchBusyIs503(t *testing.T) {
+	sx := fakeSearx(t)
+	defer sx.Close()
+	svc := &search.Service{
+		Client: searx.New(sx.URL, time.Second), DefaultLanguage: "es",
+		Ritmo: &search.Ritmo{Intervalo: time.Hour, EsperaMax: time.Minute},
+	}
+	mux := http.NewServeMux()
+	New(svc, "9.9.9").Mount(mux)
+	app := httptest.NewServer(mux)
+	defer app.Close()
+
+	for i, want := range []int{http.StatusOK, http.StatusServiceUnavailable} {
+		resp, err := http.Get(app.URL + "/api/search?q=x" + string(rune('a'+i)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("búsqueda %d: status = %d, want %d", i+1, resp.StatusCode, want)
+		}
+		if want == http.StatusServiceUnavailable && resp.Header.Get("Retry-After") == "" {
+			t.Error("falta Retry-After")
+		}
+	}
+}

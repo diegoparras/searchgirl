@@ -10,6 +10,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); vers
   habilitar un motor privado como a cualquier cliente: con `interfaz:token` la página consulta,
   por ejemplo, `braveapi`, aunque DuckDuckGo, Bing o Mojeek estén bloqueados. Sin esa entrada
   todo sigue igual. En el log, esas búsquedas dicen `cliente=interfaz` en vez de `cliente=-`.
+- **Ritmo de búsquedas.** Searchgirl manda a SearXNG como mucho una búsqueda cada 3 segundos,
+  sumando todos los clientes; las que llegan de golpe esperan su turno en orden. Una ráfaga de
+  cientos de búsquedas en dos minutos dejaba bloqueados a casi todos los motores (DuckDuckGo,
+  Bing, Mojeek, Google) y, al final, ni Yahoo respondía. Lo que sale de la caché no espera. Si la
+  fila es tan larga que una búsqueda esperaría más de 60 segundos, la API responde 503 con
+  `Retry-After` en vez de colgarla. En el log, `espera=2.4s` dice cuánto esperó. Se ajusta con
+  `SEARCHGIRL_RITMO` (`0` lo apaga) y `SEARCHGIRL_RITMO_ESPERA_MAX`.
 
 ## [0.6.7] — 2026-11-25
 
