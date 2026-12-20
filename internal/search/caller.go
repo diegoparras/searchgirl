@@ -7,8 +7,13 @@ import (
 
 // Quién busca. Lo pone el servidor HTTP (o la herramienta MCP) con el nombre
 // del token Bearer que trajo el pedido, y el servicio lo usa para decidir qué
-// motores privados de SearXNG le habilita. Una sesión de la interfaz o el
-// modo stdio no tienen nombre: buscan sin motores privados.
+// motores privados de SearXNG le habilita. Una sesión de la interfaz se llama
+// CallerInterfaz; el modo stdio no tiene nombre y busca sin motores privados.
+
+// CallerInterfaz es el nombre de quien busca desde la página de Searchgirl
+// (sesión con cookie, sin token Bearer). En SEARCHGIRL_SEARXNG_TOKENS,
+// "interfaz:token" le habilita un motor privado a la página.
+const CallerInterfaz = "interfaz"
 
 type callerKey struct{}
 

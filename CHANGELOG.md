@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.6.8] — 2026-12-20
+
+### Agregado
+- **Motores privados también para la página.** Quien busca desde la página de Searchgirl (sesión
+  con cookie, sin token) ahora se llama `interfaz`, y `SEARCHGIRL_SEARXNG_TOKENS` le puede
+  habilitar un motor privado como a cualquier cliente: con `interfaz:token` la página consulta,
+  por ejemplo, `braveapi`, aunque DuckDuckGo, Bing o Mojeek estén bloqueados. Sin esa entrada
+  todo sigue igual. En el log, esas búsquedas dicen `cliente=interfaz` en vez de `cliente=-`.
+
 ## [0.6.7] — 2026-11-25
 
 ### Corregido

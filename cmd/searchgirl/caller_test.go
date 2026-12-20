@@ -9,7 +9,7 @@ import (
 )
 
 // El middleware de la API deja el nombre del token en el contexto; sin token
-// (una sesión de la interfaz) no deja nada.
+// (una sesión de la interfaz) deja "interfaz".
 func TestCallerFromToken(t *testing.T) {
 	name := func(h http.Header) (string, bool) {
 		if h.Get("Authorization") == "Bearer s3cr3t" {
@@ -30,7 +30,7 @@ func TestCallerFromToken(t *testing.T) {
 	}
 
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/search?q=x", nil))
-	if got != "" {
-		t.Errorf("sin token: caller = %q, want vacío", got)
+	if got != search.CallerInterfaz {
+		t.Errorf("sin token: caller = %q, want %q", got, search.CallerInterfaz)
 	}
 }

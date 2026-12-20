@@ -119,13 +119,15 @@ func cmdServe(args []string) error {
 
 // callerFromToken deja en el contexto del pedido el nombre del token Bearer
 // que lo trae, para que la búsqueda (API y Respuesta IA) sepa quién pregunta
-// y le habilite sólo sus motores privados. Una sesión de la interfaz no trae
-// token: busca sin motores privados.
+// y le habilite sólo sus motores privados. Un pedido sin token es de la página
+// (la sesión ya la validó authn.Gate, que va por fuera): se llama "interfaz",
+// y tiene los motores privados que SEARCHGIRL_SEARXNG_TOKENS le dé a ese nombre.
 func callerFromToken(name func(http.Header) (string, bool), next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if n, ok := name(r.Header); ok {
-			r = r.WithContext(search.WithCaller(r.Context(), n))
+		n, ok := name(r.Header)
+		if !ok {
+			n = search.CallerInterfaz
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(search.WithCaller(r.Context(), n)))
 	})
 }
