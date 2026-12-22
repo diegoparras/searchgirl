@@ -54,6 +54,10 @@ type Service struct {
 	// con orden=familias cada índice cuente un solo voto.
 	Familias map[string]string
 
+	// OrdenDefault es el orden de las búsquedas que no piden uno (la página,
+	// la Respuesta IA). Vacío = searxng.
+	OrdenDefault string
+
 	// Log recibe una línea por cada búsqueda que llega a SearXNG (no las que
 	// salen de la caché): quién buscó, si fue con motores privados, qué
 	// motores trajeron resultados y cuáles fallaron. Nunca la consulta en sí.
@@ -220,6 +224,9 @@ type Query struct {
 	// SoloMotores consulta sólo Engines, sin sumar los motores de la
 	// categoría: sirve para probar un motor apagado sin tocar el resto.
 	SoloMotores bool
+	// Orden elige cómo se ordenan los resultados: searxng, familias o
+	// modelo. Vacío = el de fábrica (Service.OrdenDefault).
+	Orden string
 }
 
 func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) {
@@ -240,6 +247,10 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 	}
 	if q.Language == "" {
 		q.Language = s.DefaultLanguage
+	}
+	orden, err := s.ordenDe(q.Orden)
+	if err != nil {
+		return nil, err
 	}
 	safe := s.DefaultSafe
 	if q.SafeSearch != nil {
@@ -264,10 +275,10 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 	}
 	// Los tokens van en la clave: un resultado con motores privados no se le
 	// sirve desde la caché a quien no los tiene, ni al revés.
-	key := fmt.Sprintf("%s|%s|%s|%s|%d|%d|%s|%s|%t",
+	key := fmt.Sprintf("%s|%s|%s|%s|%d|%d|%s|%s|%t|%s",
 		strings.ToLower(params.Query), params.Category, params.Language,
 		params.TimeRange, params.SafeSearch, params.Page, strings.Join(params.Engines, ","),
-		strings.Join(params.Tokens, ","), params.SoloMotores)
+		strings.Join(params.Tokens, ","), params.SoloMotores, orden)
 	caller := CallerFrom(ctx)
 	val, cached, err := s.SearchCache.DoUnless(key, func() (any, error) {
 		espera, err := s.Ritmo.Esperar(ctx)
@@ -281,6 +292,9 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 			if rs := sinPrivados(resp.Results, s.PrivateEngines); len(rs) > 0 {
 				s.Memoria.Guardar(params.Query, params.Category, params.Language, params.Page, rs)
 			}
+		}
+		if err == nil && resp != nil {
+			s.ordenar(resp, orden)
 		}
 		return resp, err
 	}, vacia)

@@ -161,6 +161,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	q.SoloMotores = qs.Get("solo_motores") == "1"
+	// orden: searxng, familias o modelo (el modelo reordena los primeros 20).
+	q.Orden = qs.Get("orden")
 	resp, err := s.Search.Search(r.Context(), q)
 	if err != nil {
 		if isBadRequest(err) {
@@ -251,7 +253,7 @@ func (s *Server) handleNovedades(w http.ResponseWriter, r *http.Request) {
 // network call.
 func isBadRequest(err error) bool {
 	msg := err.Error()
-	for _, marker := range []string{"empty query", "solo_motores needs engines", "unknown category", "unknown time_range", "safesearch must be"} {
+	for _, marker := range []string{"empty query", "solo_motores needs engines", "unknown category", "unknown time_range", "safesearch must be", "unknown orden"} {
 		if strings.Contains(msg, marker) {
 			return true
 		}

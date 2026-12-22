@@ -1,6 +1,7 @@
 package search
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -72,4 +73,36 @@ func porFamilias(rs []searx.Result, fam map[string]string) []searx.Result {
 		out[i].Rank = i + 1
 	}
 	return out
+}
+
+// Ordenes son los valores válidos de orden.
+var Ordenes = []string{"searxng", "familias", "modelo"}
+
+// ordenDe valida el orden pedido (sin distinguir mayúsculas) y aplica el de
+// fábrica si viene vacío.
+func (s *Service) ordenDe(pedido string) (string, error) {
+	o := strings.ToLower(strings.TrimSpace(pedido))
+	if o == "" {
+		o = strings.ToLower(s.OrdenDefault)
+	}
+	if o == "" {
+		o = "searxng"
+	}
+	for _, v := range Ordenes {
+		if o == v {
+			return o, nil
+		}
+	}
+	return "", fmt.Errorf("unknown orden %q (valid: %s)", pedido, strings.Join(Ordenes, ", "))
+}
+
+// ordenar aplica el orden a la respuesta y lo anota en Meta.Orden.
+func (s *Service) ordenar(resp *searx.Response, orden string) {
+	switch orden {
+	case "familias", "modelo":
+		resp.Results = porFamilias(resp.Results, s.Familias)
+		resp.Meta.Orden = "familias"
+	default:
+		resp.Meta.Orden = "searxng"
+	}
 }

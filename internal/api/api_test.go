@@ -207,3 +207,16 @@ func TestSearchSoloMotores(t *testing.T) {
 		t.Fatalf("sin engines: status %d, quiero 400", resp.StatusCode)
 	}
 }
+
+func TestSearchOrdenDesconocido400(t *testing.T) {
+	app, done := newAPI(t)
+	defer done()
+	resp, err := http.Get(app.URL + "/api/search?q=x&orden=azar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, quiero 400", resp.StatusCode)
+	}
+}

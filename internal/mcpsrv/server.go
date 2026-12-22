@@ -57,6 +57,7 @@ func New(svc *search.Service, opts Options) *mcp.Server {
 			TimeRange: in.TimeRange,
 			Page:      in.Page,
 			NoGuardar: in.NoGuardar,
+			Orden:     in.Orden,
 		}
 		if in.SafeSearch != nil {
 			q.SafeSearch = in.SafeSearch
@@ -147,6 +148,7 @@ type searchIn struct {
 	MaxResults int    `json:"max_results,omitempty" jsonschema:"max results to return; default 10, max 30"`
 	Page       int    `json:"page,omitempty" jsonschema:"result page, starting at 1"`
 	NoGuardar  bool   `json:"no_guardar,omitempty" jsonschema:"true = do not keep this search in Searchgirl's memory (for personal searches)"`
+	Orden      string `json:"orden,omitempty" jsonschema:"result order: searxng, familias (one vote per index family) or modelo (the local model reorders the top 20; slower); default is the instance default"`
 }
 
 // renderSearch prints results as a compact numbered Markdown list — the shape

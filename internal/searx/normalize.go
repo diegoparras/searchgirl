@@ -48,6 +48,10 @@ type Meta struct {
 	EnginesFailed []string `json:"engines_failed,omitempty"`
 	TookMs        int64    `json:"took_ms"`
 	Cached        bool     `json:"cached"`
+	// Orden es el orden que se aplicó: searxng, familias o modelo.
+	Orden string `json:"orden,omitempty"`
+	// AvisoOrden dice por qué no se pudo aplicar el orden pedido.
+	AvisoOrden string `json:"aviso_orden,omitempty"`
 }
 
 type Response struct {

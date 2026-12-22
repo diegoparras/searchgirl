@@ -84,6 +84,22 @@ func TestMCPServer(t *testing.T) {
 		t.Fatal("bad category must be IsError")
 	}
 
+	// orden llega al servicio: uno desconocido es error de la herramienta.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "x", "orden": "azar"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError {
+		t.Fatal("orden=azar must be IsError")
+	}
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "gophers", "orden": "familias"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError {
+		t.Fatalf("orden=familias errored: %s", toolText(res))
+	}
+
 	// url_read: markdown with the title as heading.
 	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "url_read", Arguments: map[string]any{"url": backend.URL + "/page"}})
 	if err != nil {
