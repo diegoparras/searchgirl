@@ -220,3 +220,54 @@ func TestSearchOrdenDesconocido400(t *testing.T) {
 		t.Fatalf("status = %d, quiero 400", resp.StatusCode)
 	}
 }
+
+func TestSearchMundoDesconocido400(t *testing.T) {
+	app, done := newAPI(t)
+	defer done()
+	resp, err := http.Get(app.URL + "/api/search?q=x&mundo=xx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, quiero 400", resp.StatusCode)
+	}
+}
+
+func TestSearchSoloMundoSinMundo400(t *testing.T) {
+	app, done := newAPI(t)
+	defer done()
+	resp, err := http.Get(app.URL + "/api/search?q=x&solo_mundo=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, quiero 400", resp.StatusCode)
+	}
+}
+
+func TestConfigTraeIdiomasDelMundo(t *testing.T) {
+	app, done := newAPI(t)
+	defer done()
+	resp, err := http.Get(app.URL + "/api/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Mundo struct {
+			Idiomas []string          `json:"idiomas"`
+			Nombres map[string]string `json:"nombres"`
+		} `json:"mundo"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Mundo.Nombres["zh"] != "chino" || out.Mundo.Nombres["en"] != "inglés" || len(out.Mundo.Nombres) != 10 {
+		t.Fatalf("nombres = %v", out.Mundo.Nombres)
+	}
+	if out.Mundo.Idiomas == nil {
+		t.Fatalf("idiomas = nil; quiero una lista (aunque esté vacía)")
+	}
+}

@@ -51,13 +51,15 @@ func New(svc *search.Service, opts Options) *mcp.Server {
 			"URLs and snippets ranked by relevance. Use category=news with time_range for recent events.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
 		q := search.Query{
-			Query:     in.Query,
-			Category:  in.Category,
-			Language:  in.Language,
-			TimeRange: in.TimeRange,
-			Page:      in.Page,
-			NoGuardar: in.NoGuardar,
-			Orden:     in.Orden,
+			Query:         in.Query,
+			Category:      in.Category,
+			Language:      in.Language,
+			TimeRange:     in.TimeRange,
+			Page:          in.Page,
+			NoGuardar:     in.NoGuardar,
+			Orden:         in.Orden,
+			Mundo:         in.Mundo,
+			MundoOriginal: in.MundoOriginal,
 		}
 		if in.SafeSearch != nil {
 			q.SafeSearch = in.SafeSearch
@@ -140,15 +142,17 @@ type urlReadIn struct {
 }
 
 type searchIn struct {
-	Query      string `json:"query" jsonschema:"the search terms"`
-	Category   string `json:"category,omitempty" jsonschema:"one of general, news, images, videos, science, it, files, map, music; default general"`
-	Language   string `json:"language,omitempty" jsonschema:"language code like es, en, de, or all; default is the instance default"`
-	TimeRange  string `json:"time_range,omitempty" jsonschema:"restrict results to day, week, month or year"`
-	SafeSearch *int   `json:"safesearch,omitempty" jsonschema:"0 off, 1 moderate, 2 strict"`
-	MaxResults int    `json:"max_results,omitempty" jsonschema:"max results to return; default 10, max 30"`
-	Page       int    `json:"page,omitempty" jsonschema:"result page, starting at 1"`
-	NoGuardar  bool   `json:"no_guardar,omitempty" jsonschema:"true = do not keep this search in Searchgirl's memory (for personal searches)"`
-	Orden      string `json:"orden,omitempty" jsonschema:"result order: searxng, familias (one vote per index family) or modelo (the local model reorders the top 20; slower); default is the instance default"`
+	Query         string `json:"query" jsonschema:"the search terms"`
+	Category      string `json:"category,omitempty" jsonschema:"one of general, news, images, videos, science, it, files, map, music; default general"`
+	Language      string `json:"language,omitempty" jsonschema:"language code like es, en, de, or all; default is the instance default"`
+	TimeRange     string `json:"time_range,omitempty" jsonschema:"restrict results to day, week, month or year"`
+	SafeSearch    *int   `json:"safesearch,omitempty" jsonschema:"0 off, 1 moderate, 2 strict"`
+	MaxResults    int    `json:"max_results,omitempty" jsonschema:"max results to return; default 10, max 30"`
+	Page          int    `json:"page,omitempty" jsonschema:"result page, starting at 1"`
+	NoGuardar     bool   `json:"no_guardar,omitempty" jsonschema:"true = do not keep this search in Searchgirl's memory (for personal searches)"`
+	Mundo         string `json:"mundo,omitempty" jsonschema:"search other languages too: comma-separated codes (en, zh, ru, ko, ja, cs, de, fr, pt, it) or 1 for the instance default; results are translated to Spanish and marked with their language; slower, page 1 only"`
+	MundoOriginal bool   `json:"mundo_original,omitempty" jsonschema:"with mundo: return foreign results untranslated (faster)"`
+	Orden         string `json:"orden,omitempty" jsonschema:"result order: searxng, familias (one vote per index family) or modelo (the local model reorders the top 20; slower); default is the instance default"`
 }
 
 // renderSearch prints results as a compact numbered Markdown list — the shape
@@ -160,7 +164,11 @@ func renderSearch(r *searx.Response) string {
 	} else {
 		fmt.Fprintf(&b, "Results for %q (category %s):\n\n", r.Query, r.Category)
 		for _, res := range r.Results {
-			fmt.Fprintf(&b, "%d. %s\n   %s\n", res.Rank, res.Title, res.URL)
+			titulo := res.Title
+			if nombre := search.NombreIdioma(res.Idioma); nombre != "" {
+				titulo += " [" + nombre + "]"
+			}
+			fmt.Fprintf(&b, "%d. %s\n   %s\n", res.Rank, titulo, res.URL)
 			line := res.Snippet
 			if res.Published != "" && line != "" {
 				line = res.Published + " — " + line
@@ -180,6 +188,9 @@ func renderSearch(r *searx.Response) string {
 	}
 	if r.Meta.AvisoOrden != "" {
 		fmt.Fprintf(&b, "\n(ordered by %s instead of the requested order: %s)\n", r.Meta.Orden, r.Meta.AvisoOrden)
+	}
+	if r.Meta.AvisoMundo != "" {
+		fmt.Fprintf(&b, "\n(world search notice: %s)\n", r.Meta.AvisoMundo)
 	}
 	if len(r.Meta.EnginesFailed) > 0 {
 		fmt.Fprintf(&b, "\n(engines that did not respond: %s)\n", strings.Join(r.Meta.EnginesFailed, ", "))

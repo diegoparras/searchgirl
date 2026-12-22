@@ -109,6 +109,15 @@ func TestMCPServer(t *testing.T) {
 		t.Fatalf("orden=modelo sin modelo:\n%s", txt)
 	}
 
+	// Sin modelo, mundo no es error: vuelve la base y el texto lo avisa.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "gophers", "mundo": "zh"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txt := toolText(res); res.IsError || !strings.Contains(txt, "world search notice: sin modelo configurado") {
+		t.Fatalf("mundo sin modelo:\n%s", txt)
+	}
+
 	// url_read: markdown with the title as heading.
 	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "url_read", Arguments: map[string]any{"url": backend.URL + "/page"}})
 	if err != nil {

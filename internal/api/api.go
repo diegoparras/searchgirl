@@ -163,6 +163,9 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q.SoloMotores = qs.Get("solo_motores") == "1"
 	// orden: searxng, familias o modelo (el modelo reordena los primeros 20).
 	q.Orden = qs.Get("orden")
+	q.Mundo = qs.Get("mundo")
+	q.MundoOriginal = qs.Get("mundo_original") == "1"
+	q.SoloMundo = qs.Get("solo_mundo") == "1"
 	resp, err := s.Search.Search(r.Context(), q)
 	if err != nil {
 		if isBadRequest(err) {
@@ -225,7 +228,19 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 			"can_configure": s.Store != nil && s.isAdmin(r), // muestra el botón Ajustes solo a admin
 		},
 		"searxng_ok": s.Search.Healthy(ctx),
+		"mundo":      mundoConfig(s.Search.MundoIdiomas),
 	})
+}
+
+// mundoConfig: la lista de fábrica de mundo=1 y el nombre de cada idioma,
+// para las casillas de la página.
+func mundoConfig(fabrica []string) map[string]any {
+	nombres := map[string]string{}
+	for _, i := range search.IdiomasMundo {
+		nombres[i.Codigo] = i.Nombre
+	}
+	idiomas := append([]string{}, fabrica...)
+	return map[string]any{"idiomas": idiomas, "nombres": nombres}
 }
 
 var reSemver = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
@@ -253,7 +268,7 @@ func (s *Server) handleNovedades(w http.ResponseWriter, r *http.Request) {
 // network call.
 func isBadRequest(err error) bool {
 	msg := err.Error()
-	for _, marker := range []string{"empty query", "solo_motores needs engines", "unknown category", "unknown time_range", "safesearch must be", "unknown orden"} {
+	for _, marker := range []string{"empty query", "solo_motores needs engines", "unknown category", "unknown time_range", "safesearch must be", "unknown orden", "unknown mundo language", "solo_mundo needs mundo"} {
 		if strings.Contains(msg, marker) {
 			return true
 		}

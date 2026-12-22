@@ -96,7 +96,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	}
 	op := eval.Opciones{Motores: motores, Solo: *solo, Orden: *orden}
 
-	hc := &http.Client{Timeout: 90 * time.Second}
+	hc := &http.Client{Timeout: 150 * time.Second} // el mundo puede tardar hasta 90 s
 	ctx := context.Background()
 	respuestas := map[string]*searx.Response{}
 	var rs []eval.ResultadoCaso
