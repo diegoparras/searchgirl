@@ -178,6 +178,9 @@ func renderSearch(r *searx.Response) string {
 	if len(r.Suggestions) > 0 {
 		fmt.Fprintf(&b, "\nRelated: %s\n", strings.Join(r.Suggestions, " · "))
 	}
+	if r.Meta.AvisoOrden != "" {
+		fmt.Fprintf(&b, "\n(ordered by %s instead of the requested order: %s)\n", r.Meta.Orden, r.Meta.AvisoOrden)
+	}
 	if len(r.Meta.EnginesFailed) > 0 {
 		fmt.Fprintf(&b, "\n(engines that did not respond: %s)\n", strings.Join(r.Meta.EnginesFailed, ", "))
 	}

@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.9.1] — 2026-12-22
+
+### Corregido
+- **El MCP avisa cuando no pudo ordenar como se pidió.** Si un cliente pide `orden=modelo` y el
+  modelo no está, tarda o contesta algo ilegible, el texto de la herramienta `search` lo dice,
+  como ya decía qué motores no respondieron. La API ya lo avisaba en `meta.aviso_orden`.
+
 ## [0.9.0] — 2026-12-22
 
 ### Agregado

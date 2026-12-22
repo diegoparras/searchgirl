@@ -100,6 +100,15 @@ func TestMCPServer(t *testing.T) {
 		t.Fatalf("orden=familias errored: %s", toolText(res))
 	}
 
+	// Sin modelo, orden=modelo cae a familias y el texto lo avisa.
+	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "gophers", "orden": "modelo"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txt := toolText(res); res.IsError || !strings.Contains(txt, "sin modelo configurado") {
+		t.Fatalf("orden=modelo sin modelo:\n%s", txt)
+	}
+
 	// url_read: markdown with the title as heading.
 	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "url_read", Arguments: map[string]any{"url": backend.URL + "/page"}})
 	if err != nil {
