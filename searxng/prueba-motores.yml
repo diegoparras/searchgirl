@@ -10,7 +10,8 @@
 #
 # Cada motor va de dos formas:
 #   - directo, con su nombre de siempre (sale con la IP del servidor);
-#   - "<nombre> warp", que sale por la red "residencial" (el túnel de WARP).
+#   - "<nombre> warp", que sale por la red "warp" (el túnel de WARP). Esa red
+#     tiene que existir en outgoing.networks (proxies: socks5h://escriba_warp:1080).
 # Los que SearXNG ya trae cargados y apagados (baidu, sogou, 360search, quark,
 # yandex, naver, seznam, gmx, mwmbl, yacy, wiby, yep, brave) no necesitan la
 # variante directa: ya se pueden pedir por nombre. startpage y tonline vienen
@@ -30,17 +31,17 @@
     startpage_categ: web
     categories: [general, web]
     shortcut: xwsp
-    network: residencial
+    network: warp
     disabled: true
   - name: tonline warp
     engine: tonline
     shortcut: xwtol
-    network: residencial
+    network: warp
     disabled: true
   - name: gmx warp
     engine: gmx
     shortcut: xwgmx
-    network: residencial
+    network: warp
     disabled: true
   - name: brave warp
     engine: brave
@@ -49,55 +50,55 @@
     paging: true
     categories: [general, web]
     shortcut: xwbr
-    network: residencial
+    network: warp
     disabled: true
   - name: baidu warp
     engine: baidu
     baidu_category: general
     categories: [general]
     shortcut: xwbd
-    network: residencial
+    network: warp
     disabled: true
   - name: sogou warp
     engine: sogou
     shortcut: xwsg
-    network: residencial
+    network: warp
     disabled: true
   - name: 360search warp
     engine: 360search
     timeout: 20.0
     shortcut: xw360
-    network: residencial
+    network: warp
     disabled: true
   - name: quark warp
     engine: quark
     quark_category: general
     categories: [general]
     shortcut: xwqk
-    network: residencial
+    network: warp
     disabled: true
   - name: yandex warp
     engine: yandex
     search_type: web
     categories: general
     shortcut: xwyd
-    network: residencial
+    network: warp
     disabled: true
   - name: naver warp
     engine: naver
     categories: [general, web]
     shortcut: xwnv
-    network: residencial
+    network: warp
     disabled: true
   - name: seznam warp
     engine: seznam
     shortcut: xwsz
-    network: residencial
+    network: warp
     disabled: true
   - name: mwmbl warp
     engine: mwmbl
     shortcut: xwmw
-    network: residencial
+    network: warp
     disabled: true
   - name: yacy warp
     engine: yacy
@@ -107,7 +108,7 @@
     search_mode: global
     timeout: 5.0
     shortcut: xwya
-    network: residencial
+    network: warp
     disabled: true
   - name: wiby warp
     engine: json_engine
@@ -118,11 +119,11 @@
     content_query: Snippet
     categories: [general, blogs]
     shortcut: xwwb
-    network: residencial
+    network: warp
     disabled: true
   - name: yep warp
     engine: yep
     categories: general
     shortcut: xwyp
-    network: residencial
+    network: warp
     disabled: true
