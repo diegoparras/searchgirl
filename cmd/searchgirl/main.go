@@ -33,6 +33,8 @@ func main() {
 		fmt.Println("searchgirl " + version)
 	case "notas":
 		os.Exit(runNotas(searchgirl.Changelog, version, args, os.Stdout, os.Stderr))
+	case "eval":
+		os.Exit(runEval(args, os.Stdout, os.Stderr))
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -58,6 +60,9 @@ commands:
   version           print the version
   notas             print this version's release notes (from CHANGELOG.md)
     -version        print only the version number
+  eval              run the quality bench (eval/banco.json) against a Searchgirl API
+    -base URL       the Searchgirl to measure
+    -token-file F   file with an API token (never printed)
 
 environment:
   SEARXNG_URL                  SearXNG base URL (default http://searxng:8080)
