@@ -1,0 +1,346 @@
+package search
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/diegoparras/searchgirl/internal/cache"
+	"github.com/diegoparras/searchgirl/internal/searx"
+)
+
+// sxMundo contesta según el idioma pedido y anota cada pedido (idioma,
+// consulta y tokens).
+type sxMundo struct {
+	*httptest.Server
+	mu       sync.Mutex
+	pedidos  []url3
+	alPedido func(lang string) // opcional: se llama al recibir cada pedido
+}
+
+type url3 struct{ lang, q, tokens string }
+
+func (s *sxMundo) vistos() []url3 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]url3(nil), s.pedidos...)
+}
+
+func nuevoSxMundo(t *testing.T) *sxMundo {
+	t.Helper()
+	s := &sxMundo{}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lang := r.FormValue("language")
+		s.mu.Lock()
+		s.pedidos = append(s.pedidos, url3{lang, r.FormValue("q"), r.FormValue("tokens")})
+		s.mu.Unlock()
+		if s.alPedido != nil {
+			s.alPedido(lang)
+		}
+		switch lang {
+		case "zh-CN":
+			_, _ = w.Write([]byte(`{"query":"x","results":[
+				{"url":"https://zh.example/","title":"铆钉包","content":"手工","score":3,"engines":["360search"]},
+				{"url":"https://dup.example/","title":"重复","score":2,"engines":["bing"]}]}`))
+		case "en":
+			_, _ = w.Write([]byte(`{"query":"x","results":[
+				{"url":"https://en.example/","title":"studded bag","content":"handmade","score":4,"engines":["bing"]}]}`))
+		default:
+			_, _ = w.Write([]byte(`{"query":"x","results":[
+				{"url":"https://base.example/","title":"Base","score":5,"engines":["google"]},
+				{"url":"https://dup.example/","title":"Repetida","score":1,"engines":["google"]}]}`))
+		}
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+// modeloMundo traduce la búsqueda con lo que diga busqueda y contesta los
+// pedidos de resultados con "N. Traducido N ||| Resumen N".
+type modeloMundo struct {
+	busqueda  string
+	nBusqueda atomic.Int32
+	nResult   atomic.Int32
+}
+
+func (m *modeloMundo) Available() bool { return true }
+
+func (m *modeloMundo) Complete(_ context.Context, prompt string) (string, error) {
+	if strings.Contains(prompt, "Traducí esta búsqueda") {
+		m.nBusqueda.Add(1)
+		return m.busqueda, nil
+	}
+	m.nResult.Add(1)
+	var b strings.Builder
+	for i := 1; i <= 20; i++ {
+		b.WriteString(strings.ReplaceAll("N. Traducido N ||| Resumen N\n", "N", strconv.Itoa(i)))
+	}
+	return b.String(), nil
+}
+
+func servicioMundo(url string, m Modelo) *Service {
+	return &Service{
+		Client:          searx.New(url, time.Second),
+		DefaultLanguage: "es",
+		SearchCache:     cache.New(time.Minute, 64),
+		Traducciones:    cache.New(time.Minute, 64),
+		MundoIdiomas:    []string{"en", "zh"},
+		MundoTimeout:    5 * time.Second,
+		Modelo:          m,
+	}
+}
+
+func porURL(rs []searx.Result) map[string]searx.Result {
+	out := map[string]searx.Result{}
+	for _, r := range rs {
+		out[r.URL] = r
+	}
+	return out
+}
+
+func TestMundoMezclaYMarca(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包\nen: studded bag"})
+	resp, err := s.Search(context.Background(), Query{Query: "cartera con tachas", Mundo: "zh,en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(resp.Meta.Mundo, []string{"zh", "en"}) || resp.Meta.AvisoMundo != "" {
+		t.Fatalf("meta = %+v", resp.Meta)
+	}
+	u := porURL(resp.Results)
+	zh, en := u["https://zh.example/"], u["https://en.example/"]
+	if zh.Idioma != "zh" || zh.Title != "Traducido 1" || zh.TituloOriginal != "铆钉包" || zh.ResumenOriginal != "手工" || zh.Snippet != "Resumen 1" {
+		t.Fatalf("zh = %+v", zh)
+	}
+	if en.Idioma != "en" || en.TituloOriginal != "studded bag" {
+		t.Fatalf("en = %+v", en)
+	}
+	if d := u["https://dup.example/"]; d.Idioma != "" || len(resp.Results) != 4 {
+		t.Fatalf("la repetida tiene que quedar una sola vez y de la base: %+v (%d resultados)", d, len(resp.Results))
+	}
+	// Mezclados por puntaje: base 5, en 4, zh 3, repetida 1.
+	var orden []string
+	for i, r := range resp.Results {
+		orden = append(orden, r.URL)
+		if r.Rank != i+1 {
+			t.Fatalf("rank %d en el puesto %d", r.Rank, i+1)
+		}
+	}
+	want := []string{"https://base.example/", "https://en.example/", "https://zh.example/", "https://dup.example/"}
+	if !reflect.DeepEqual(orden, want) {
+		t.Fatalf("orden = %v", orden)
+	}
+}
+
+func TestMundoOriginalNoTraduceResultados(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	m := &modeloMundo{busqueda: "zh: 铆钉包"}
+	s := servicioMundo(sx.URL, m)
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh", MundoOriginal: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	zh := porURL(resp.Results)["https://zh.example/"]
+	if m.nResult.Load() != 0 || zh.Title != "铆钉包" || zh.TituloOriginal != "" || zh.Idioma != "zh" {
+		t.Fatalf("pedidos de resultados %d, zh = %+v", m.nResult.Load(), zh)
+	}
+}
+
+func TestSoloMundoSinBase(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包"})
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh", SoloMundo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range sx.vistos() {
+		if p.lang == "es" {
+			t.Fatalf("con solo_mundo no se busca la base: %+v", sx.vistos())
+		}
+	}
+	for _, r := range resp.Results {
+		if r.Idioma == "" {
+			t.Fatalf("resultado sin idioma: %+v", r)
+		}
+	}
+	if len(resp.Results) != 2 {
+		t.Fatalf("resultados = %d, quiero los 2 de zh", len(resp.Results))
+	}
+}
+
+func TestSoloMundoSinMundoEsError(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	_, err := servicioMundo(sx.URL, nil).Search(context.Background(), Query{Query: "x", SoloMundo: true})
+	if err == nil || !strings.Contains(err.Error(), "solo_mundo needs mundo") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMundoIdiomaDesconocidoEsError(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	_, err := servicioMundo(sx.URL, nil).Search(context.Background(), Query{Query: "x", Mundo: "xx"})
+	if err == nil || !strings.Contains(err.Error(), "unknown mundo language") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMundoSinModelo(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	resp, err := servicioMundo(sx.URL, nil).Search(context.Background(), Query{Query: "cartera", Mundo: "zh"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Meta.AvisoMundo != "sin modelo configurado" || len(resp.Results) != 2 || len(sx.vistos()) != 1 {
+		t.Fatalf("meta %+v, %d resultados, %d pedidos", resp.Meta, len(resp.Results), len(sx.vistos()))
+	}
+}
+
+func TestMundoSalteaElIdiomaDeLaBusqueda(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包\nen: bag"})
+	resp, err := s.Search(context.Background(), Query{Query: "bag", Language: "en", Mundo: "en,zh"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(resp.Meta.Mundo, []string{"zh"}) || len(sx.vistos()) != 2 {
+		t.Fatalf("mundo %v, pedidos %+v", resp.Meta.Mundo, sx.vistos())
+	}
+}
+
+func TestMundoRitmoOcupado(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包\nen: bag"})
+	s.Ritmo = &Ritmo{Intervalo: time.Millisecond, EsperaMax: time.Second}
+	// Cuando llega el pedido en chino, la fila se llena: el inglés ya no entra.
+	sx.alPedido = func(lang string) {
+		if lang == "zh-CN" {
+			s.Ritmo.mu.Lock()
+			s.Ritmo.proximo = time.Now().Add(time.Hour)
+			s.Ritmo.mu.Unlock()
+		}
+	}
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh,en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(resp.Meta.AvisoMundo, "inglés: el ritmo estaba ocupado") || !reflect.DeepEqual(resp.Meta.Mundo, []string{"zh"}) {
+		t.Fatalf("meta = %+v", resp.Meta)
+	}
+	if porURL(resp.Results)["https://base.example/"].URL == "" || porURL(resp.Results)["https://zh.example/"].URL == "" {
+		t.Fatalf("faltan la base o el chino: %+v", resp.Results)
+	}
+}
+
+func TestMundoSinPrivados(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包"})
+	s.EngineTokens = map[string][]string{"secretaria": {"tok"}}
+	if _, err := s.Search(WithCaller(context.Background(), "secretaria"), Query{Query: "cartera", Mundo: "zh"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range sx.vistos() {
+		if (p.lang == "es") != (p.tokens == "tok") {
+			t.Fatalf("la base lleva el token y las de afuera no: %+v", sx.vistos())
+		}
+	}
+}
+
+func TestMundoReponeLaMarca(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 包"})
+	if _, err := s.Search(context.Background(), Query{Query: "cartera Jazmín Chebar", Mundo: "zh"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range sx.vistos() {
+		if p.lang == "zh-CN" && p.q != "包 Jazmín Chebar" {
+			t.Fatalf("búsqueda en chino = %q", p.q)
+		}
+	}
+}
+
+func TestMundoUsaLaCacheDeTraducciones(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	m := &modeloMundo{busqueda: "zh: 铆钉包"}
+	s := servicioMundo(sx.URL, m)
+	for i := 0; i < 2; i++ {
+		if _, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if m.nBusqueda.Load() != 1 || m.nResult.Load() != 1 {
+		t.Fatalf("pedidos al modelo: búsqueda %d, resultados %d; quiero 1 y 1", m.nBusqueda.Load(), m.nResult.Load())
+	}
+}
+
+func TestMundoPagina2Avisa(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	m := &modeloMundo{busqueda: "zh: 铆钉包"}
+	resp, err := servicioMundo(sx.URL, m).Search(context.Background(), Query{Query: "cartera", Mundo: "zh", Page: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.nBusqueda.Load() != 0 || !strings.Contains(resp.Meta.AvisoMundo, "primera página") {
+		t.Fatalf("pedidos %d, meta %+v", m.nBusqueda.Load(), resp.Meta)
+	}
+}
+
+func TestMundoGuardaLaBusquedaTraducida(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	s := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包"})
+	mem := &memoriaFalsa{}
+	s.Memoria = mem
+	if _, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh"}); err != nil {
+		t.Fatal(err)
+	}
+	encontrada := false
+	for _, l := range mem.llamadas {
+		if l.consulta == "铆钉包" && l.idioma == "zh-CN" {
+			encontrada = true
+		}
+	}
+	if !encontrada {
+		t.Fatalf("memoria = %+v", mem.llamadas)
+	}
+	mem2 := &memoriaFalsa{}
+	s2 := servicioMundo(sx.URL, &modeloMundo{busqueda: "zh: 铆钉包"})
+	s2.Memoria = mem2
+	if _, err := s2.Search(context.Background(), Query{Query: "otra", Mundo: "zh", NoGuardar: true}); err != nil {
+		t.Fatal(err)
+	}
+	if mem2.total() != 0 {
+		t.Fatalf("con NoGuardar se guardó: %+v", mem2.llamadas)
+	}
+}
+
+func TestSinMundoNoCambia(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	m := &modeloMundo{busqueda: "zh: 铆钉包"}
+	resp, err := servicioMundo(sx.URL, m).Search(context.Background(), Query{Query: "cartera"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.nBusqueda.Load() != 0 || resp.Meta.Mundo != nil || resp.Meta.AvisoMundo != "" || len(resp.Results) != 2 {
+		t.Fatalf("meta %+v, %d resultados", resp.Meta, len(resp.Results))
+	}
+}
+
+func TestMezclarRespetaElOrdenDeLaBase(t *testing.T) {
+	// La base viene reordenada (por ejemplo, orden=familias): 1 antes que 5.
+	base := []searx.Result{{URL: "a", Score: 1}, {URL: "b", Score: 5}}
+	afuera := []searx.Result{{URL: "z", Score: 3}, {URL: "a", Score: 9}}
+	var got []string
+	for _, r := range mezclar(base, afuera) {
+		got = append(got, r.URL)
+	}
+	if want := []string{"z", "a", "b"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("mezclar = %v, quiero %v", got, want)
+	}
+}

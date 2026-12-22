@@ -60,6 +60,13 @@ type Service struct {
 	// OrdenTimeout es lo más que se espera al modelo (0 = sin límite).
 	OrdenTimeout time.Duration
 
+	// MundoIdiomas es la lista de fábrica de mundo=1.
+	MundoIdiomas []string
+	// MundoTimeout es lo más que espera todo el mundo de una búsqueda.
+	MundoTimeout time.Duration
+	// Traducciones guarda lo que ya tradujo el modelo. nil = sin caché.
+	Traducciones *cache.Cache
+
 	// OrdenDefault es el orden de las búsquedas que no piden uno (la página,
 	// la Respuesta IA). Vacío = searxng.
 	OrdenDefault string
@@ -93,6 +100,8 @@ type Service struct {
 //	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
 //	SEARCHGIRL_MOTORES_IDIOMA    motores que sólo entran con búsquedas en su idioma ("zh:baidu,sogou;ru:yandex"; "-" = ninguno)
 //	SEARCHGIRL_FAMILIAS          motores que comparten índice ("bing:bing,duckduckgo,yahoo;..."; "-" = cada motor solo)
+//	SEARCHGIRL_MUNDO_IDIOMAS     idiomas de mundo=1 (default "en,zh,ru,ko")
+//	SEARCHGIRL_MUNDO_TIMEOUT     lo más que espera el mundo de una búsqueda (default 90s; 0 = sin límite)
 //	SEARCHGIRL_ORDEN_TIMEOUT     lo más que se espera al modelo con orden=modelo (default 30s; 0 = sin límite)
 //	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)
 //	SEARCHGIRL_RITMO_ESPERA_MAX  lo más que un pedido espera turno antes de rechazarse (default 60s)
@@ -143,6 +152,9 @@ func FromEnv() *Service {
 		LanguageEngines:   ParseLanguageEngines(os.Getenv("SEARCHGIRL_MOTORES_IDIOMA"), DefaultLanguageEngines),
 		Familias:          ParseFamilias(os.Getenv("SEARCHGIRL_FAMILIAS"), DefaultFamilias),
 		OrdenTimeout:      envDuration("SEARCHGIRL_ORDEN_TIMEOUT", tiempoOrden),
+		MundoIdiomas:      ParseEngineList(os.Getenv("SEARCHGIRL_MUNDO_IDIOMAS"), DefaultMundoIdiomas),
+		MundoTimeout:      envDuration("SEARCHGIRL_MUNDO_TIMEOUT", tiempoMundo),
+		Traducciones:      cache.New(24*time.Hour, 5000),
 		Ritmo: &Ritmo{
 			Intervalo: envDuration("SEARCHGIRL_RITMO", 3*time.Second),
 			EsperaMax: envDuration("SEARCHGIRL_RITMO_ESPERA_MAX", time.Minute),
@@ -235,6 +247,16 @@ type Query struct {
 	// Orden elige cómo se ordenan los resultados: searxng, familias o
 	// modelo. Vacío = el de fábrica (Service.OrdenDefault).
 	Orden string
+	// Mundo pide buscar también en otros idiomas: códigos separados por
+	// coma o "1" para la lista de fábrica (ver ParseMundo).
+	Mundo string
+	// MundoOriginal entrega los resultados de afuera sin traducir.
+	MundoOriginal bool
+	// SoloMundo devuelve sólo los resultados de afuera (lo usa la página).
+	SoloMundo bool
+	// sinPrivados no manda los tokens de los motores privados: las
+	// búsquedas de afuera no gastan motores pagos.
+	sinPrivados bool
 }
 
 func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) {
@@ -260,15 +282,51 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 	if err != nil {
 		return nil, err
 	}
-	safe := s.DefaultSafe
-	if q.SafeSearch != nil {
-		if *q.SafeSearch < 0 || *q.SafeSearch > 2 {
-			return nil, fmt.Errorf("safesearch must be 0, 1 or 2")
-		}
-		safe = *q.SafeSearch
+	if q.SafeSearch != nil && (*q.SafeSearch < 0 || *q.SafeSearch > 2) {
+		return nil, fmt.Errorf("safesearch must be 0, 1 or 2")
+	}
+	idiomas, err := ParseMundo(q.Mundo, s.MundoIdiomas)
+	if err != nil {
+		return nil, err
+	}
+	if q.SoloMundo && len(idiomas) == 0 {
+		return nil, fmt.Errorf("solo_mundo needs mundo")
 	}
 	if q.Page < 1 {
 		q.Page = 1
+	}
+	if len(idiomas) == 0 {
+		return s.buscarBase(ctx, q, orden)
+	}
+	if q.Page > 1 {
+		resp, err := s.buscarBase(ctx, q, orden)
+		if err == nil {
+			resp.Meta.AvisoMundo = "buscar en el mundo es sólo para la primera página"
+		}
+		return resp, err
+	}
+	inicio := time.Now()
+	base := &searx.Response{Query: q.Query, Category: q.Category, Page: 1, Language: q.Language, Results: []searx.Result{}}
+	if !q.SoloMundo {
+		if base, err = s.buscarBase(ctx, q, orden); err != nil {
+			return nil, err
+		}
+	}
+	resp := s.buscarMundo(ctx, q, idiomas, base)
+	resp.Meta.TookMs = time.Since(inicio).Milliseconds()
+	return resp, nil
+}
+
+// buscarBase es la búsqueda de siempre, con q ya validada: caché, ritmo,
+// memoria y orden.
+func (s *Service) buscarBase(ctx context.Context, q Query, orden string) (*searx.Response, error) {
+	safe := s.DefaultSafe
+	if q.SafeSearch != nil {
+		safe = *q.SafeSearch
+	}
+	tokens := s.EngineTokens[strings.ToLower(CallerFrom(ctx))]
+	if q.sinPrivados {
+		tokens = nil
 	}
 	params := searx.Params{
 		Query:       strings.TrimSpace(q.Query),
@@ -279,7 +337,7 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		Page:        q.Page,
 		Engines:     lowerAll(q.Engines),
 		SoloMotores: q.SoloMotores,
-		Tokens:      s.EngineTokens[strings.ToLower(CallerFrom(ctx))],
+		Tokens:      tokens,
 	}
 	// Los tokens van en la clave: un resultado con motores privados no se le
 	// sirve desde la caché a quien no los tiene, ni al revés.
