@@ -108,10 +108,14 @@ mide contra un banco de prueba y se queda sólo si mejora.
 **Lo que hace Diego.**
 - Crear el servicio Postgres en EasyPanel (proyecto `escriba`) y cargar
   `SEARCHGIRL_DATABASE_URL` en el entorno de searchgirl.
-- Crear en Searchgirl un token llamado `banco` y agregar `banco:` con el mismo token
-  de SearXNG en `SEARCHGIRL_SEARXNG_TOKENS`, para que el banco mida también Brave.
-  Cada corrida del banco gasta unas 40 consultas de Brave (unos 20 centavos de dólar).
-- Dejar el token del banco en un archivo local; Claude lo usa sin leerlo en el chat.
+- Crear en Searchgirl dos tokens:
+  - `banco`: sin Brave (no va en `SEARCHGIRL_SEARXNG_TOKENS`). Es el de todos los
+    días y no cuesta nada.
+  - `banco-brave`: con Brave (agregar `banco-brave:` con el mismo token de SearXNG en
+    `SEARCHGIRL_SEARXNG_TOKENS`). Cada corrida gasta unas 40 consultas de Brave (unos
+    20 centavos de dólar), así que se usa sólo en tres momentos: la medición inicial
+    antes del 1 de enero, la de después del corte de Google y la final de cada etapa.
+- Dejar los dos tokens en archivos locales; Claude los usa sin leerlos en el chat.
 
 ### 2. Motores nuevos
 
