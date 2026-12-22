@@ -15,6 +15,25 @@ func escribir(t *testing.T, contenido string) string {
 	return p
 }
 
+func TestBancoDelRepoEsValido(t *testing.T) {
+	casos, err := CargarBanco("../../eval/banco.json")
+	if err != nil {
+		t.Fatalf("CargarBanco: %v", err)
+	}
+	if len(casos) < 40 {
+		t.Fatalf("el banco tiene %d casos, quiero al menos 40", len(casos))
+	}
+	porTipo := map[string]int{}
+	for _, c := range casos {
+		porTipo[c.Tipo]++
+	}
+	for _, tipo := range []string{"sitio", "dato", "argentina", "producto", "tecnica", "noticias", "ingles", "mundo"} {
+		if porTipo[tipo] < 3 {
+			t.Errorf("tipo %q: %d casos, quiero al menos 3", tipo, porTipo[tipo])
+		}
+	}
+}
+
 func TestCargarBancoValida(t *testing.T) {
 	malos := map[string]string{
 		"id repetido": `{"casos":[

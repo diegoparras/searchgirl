@@ -1,0 +1,55 @@
+{
+  "casos": [
+    {"id": "sitio-afip-constancia", "tipo": "sitio", "consulta": "AFIP constancia de inscripción", "aceptables": ["afip.gob.ar", "arca.gob.ar"]},
+    {"id": "sitio-anses-turnos", "tipo": "sitio", "consulta": "ANSES turnos", "aceptables": ["anses.gob.ar"]},
+    {"id": "sitio-mercadolibre", "tipo": "sitio", "consulta": "Mercado Libre Argentina", "aceptables": ["mercadolibre.com.ar"]},
+    {"id": "sitio-bna-homebanking", "tipo": "sitio", "consulta": "Banco Nación home banking", "aceptables": ["bna.com.ar"]},
+    {"id": "sitio-boletin-oficial", "tipo": "sitio", "consulta": "Boletín Oficial de la República Argentina", "aceptables": ["boletinoficial.gob.ar"]},
+    {"id": "sitio-mi-argentina", "tipo": "sitio", "consulta": "Mi Argentina iniciar sesión", "aceptables": ["argentina.gob.ar"]},
+
+    {"id": "dato-censo-2022", "tipo": "dato", "consulta": "población de Argentina censo 2022", "aceptables": ["indec.gob.ar", "censo.gob.ar", "wikipedia.org"]},
+    {"id": "dato-aconcagua", "tipo": "dato", "consulta": "altura del Aconcagua", "aceptables": ["wikipedia.org", "britannica.com"]},
+    {"id": "dato-capital-australia", "tipo": "dato", "consulta": "capital de Australia", "aceptables": ["wikipedia.org", "britannica.com"]},
+    {"id": "dato-cafeina", "tipo": "dato", "consulta": "fórmula química de la cafeína", "aceptables": ["wikipedia.org", "pubchem.ncbi.nlm.nih.gov"]},
+    {"id": "dato-revolucion-mayo", "tipo": "dato", "consulta": "en qué año fue la Revolución de Mayo", "aceptables": ["wikipedia.org", "argentina.gob.ar", "educ.ar"]},
+    {"id": "dato-huesos", "tipo": "dato", "consulta": "cuántos huesos tiene el cuerpo humano adulto", "aceptables": ["wikipedia.org", "medlineplus.gov"]},
+
+    {"id": "arg-registro-civil", "tipo": "argentina", "consulta": "Registro Civil CABA turnos y horarios", "aceptables": ["buenosaires.gob.ar"]},
+    {"id": "arg-dolar-oficial", "tipo": "argentina", "consulta": "cotización dólar oficial Banco Nación", "aceptables": ["bna.com.ar", "bcra.gob.ar", "ambito.com", "dolarhoy.com", "cronista.com", "infobae.com"]},
+    {"id": "arg-feriados", "tipo": "argentina", "consulta": "feriados nacionales Argentina 2027", "aceptables": ["argentina.gob.ar"]},
+    {"id": "arg-subte-mapa", "tipo": "argentina", "consulta": "mapa de las líneas del subte de Buenos Aires", "aceptables": ["emova.com.ar", "buenosaires.gob.ar", "wikipedia.org"]},
+    {"id": "arg-clima-bariloche", "tipo": "argentina", "consulta": "pronóstico del tiempo Bariloche", "aceptables": ["smn.gob.ar", "meteored.com.ar", "accuweather.com", "tutiempo.net", "windy.com"]},
+    {"id": "arg-pasaporte", "tipo": "argentina", "consulta": "sacar turno pasaporte argentino", "aceptables": ["argentina.gob.ar"]},
+
+    {"id": "prod-jazmin-mercadolibre", "tipo": "producto", "consulta": "Jazmín Chebar cartera Mercado Libre", "aceptables": ["mercadolibre.com.ar"]},
+    {"id": "prod-jazmin-oficial", "tipo": "producto", "consulta": "Jazmín Chebar tienda online", "aceptables": ["jazminchebar.com.ar"]},
+    {"id": "prod-jazmin-outlet", "tipo": "producto", "consulta": "Jazmín Chebar outlet", "aceptables": ["jazminchebar.com.ar"]},
+    {"id": "prod-topper", "tipo": "producto", "consulta": "zapatillas Topper precio", "aceptables": ["topper.com.ar", "mercadolibre.com.ar", "dexter.com.ar", "netshoes.com.ar"]},
+    {"id": "prod-lenovo-ideapad", "tipo": "producto", "consulta": "notebook Lenovo IdeaPad precio Argentina", "aceptables": ["lenovo.com/ar", "mercadolibre.com.ar", "fravega.com", "musimundo.com", "cetrogar.com.ar"]},
+    {"id": "prod-mate-imperial", "tipo": "producto", "consulta": "comprar mate imperial de calabaza", "aceptables": ["mercadolibre.com.ar"]},
+
+    {"id": "tec-go-context", "tipo": "tecnica", "consulta": "go context WithTimeout", "aceptables": ["pkg.go.dev/context", "go.dev"]},
+    {"id": "tec-postgres-upsert", "tipo": "tecnica", "consulta": "postgres upsert on conflict", "aceptables": ["postgresql.org/docs"]},
+    {"id": "tec-compose-profiles", "tipo": "tecnica", "consulta": "docker compose profiles", "aceptables": ["docs.docker.com"]},
+    {"id": "tec-searxng-engines", "tipo": "tecnica", "consulta": "searxng settings.yml engines tokens", "aceptables": ["docs.searxng.org", "github.com/searxng"]},
+    {"id": "tec-requests-timeout", "tipo": "tecnica", "consulta": "python requests timeout", "aceptables": ["requests.readthedocs.io", "docs.python-requests.org", "stackoverflow.com"]},
+
+    {"id": "not-economia", "tipo": "noticias", "consulta": "últimas noticias economía argentina", "categoria": "news", "aceptables": ["lanacion.com.ar", "clarin.com", "infobae.com", "pagina12.com.ar", "perfil.com", "ambito.com", "cronista.com", "iprofesional.com", "eleconomista.com.ar"]},
+    {"id": "not-inflacion", "tipo": "noticias", "consulta": "inflación mensual INDEC último dato", "aceptables": ["indec.gob.ar", "lanacion.com.ar", "clarin.com", "infobae.com", "ambito.com", "cronista.com", "pagina12.com.ar", "perfil.com"]},
+    {"id": "not-superclasico", "tipo": "noticias", "consulta": "resultado último superclásico Boca River", "aceptables": ["ole.com.ar", "tycsports.com", "espn.com.ar", "espn.com", "infobae.com", "lanacion.com.ar", "clarin.com", "promiedos.com.ar"]},
+    {"id": "not-dolar-blue", "tipo": "noticias", "consulta": "cotización dólar blue hoy", "aceptables": ["ambito.com", "dolarhoy.com", "infobae.com", "cronista.com", "lanacion.com.ar", "clarin.com"]},
+
+    {"id": "en-asyncio-gather", "tipo": "ingles", "consulta": "python asyncio gather documentation", "idioma": "en", "aceptables": ["docs.python.org"]},
+    {"id": "en-mdn-fetch", "tipo": "ingles", "consulta": "MDN fetch API", "idioma": "en", "aceptables": ["developer.mozilla.org"]},
+    {"id": "en-www-inventor", "tipo": "ingles", "consulta": "who invented the World Wide Web", "idioma": "en", "aceptables": ["wikipedia.org", "w3.org", "britannica.com", "home.cern", "webfoundation.org"]},
+    {"id": "en-artemis", "tipo": "ingles", "consulta": "NASA Artemis program", "idioma": "en", "aceptables": ["nasa.gov"]},
+    {"id": "en-k8s-pod-lifecycle", "tipo": "ingles", "consulta": "Kubernetes pod lifecycle", "idioma": "en", "aceptables": ["kubernetes.io"]},
+
+    {"id": "mundo-baike-borges", "tipo": "mundo", "consulta": "Jorge Luis Borges en la enciclopedia Baidu Baike", "aceptables": ["baike.baidu.com"]},
+    {"id": "mundo-zhihu-carteras", "tipo": "mundo", "consulta": "opiniones sobre carteras de cuero en Zhihu", "aceptables": ["zhihu.com"]},
+    {"id": "mundo-taobao-carteras", "tipo": "mundo", "consulta": "carteras de cuero al por mayor en Taobao o 1688", "aceptables": ["taobao.com", "1688.com", "tmall.com"]},
+    {"id": "mundo-habr-go", "tipo": "mundo", "consulta": "artículo en Habr sobre concurrencia en Go", "aceptables": ["habr.com"]},
+    {"id": "mundo-yandex-market", "tipo": "mundo", "consulta": "precio del iPhone en Yandex Market", "aceptables": ["market.yandex.ru"]},
+    {"id": "mundo-naver-seul", "tipo": "mundo", "consulta": "blog de Naver sobre cafeterías en Seúl", "aceptables": ["blog.naver.com", "naver.com"]}
+  ]
+}
