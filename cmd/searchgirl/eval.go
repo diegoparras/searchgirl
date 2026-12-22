@@ -29,6 +29,7 @@ type reporte struct {
 	Motores  []string             `json:"motores,omitempty"`
 	Solo     bool                 `json:"solo,omitempty"`
 	Tipos    []string             `json:"tipos,omitempty"`
+	Orden    string               `json:"orden,omitempty"`
 	Resumen  eval.Resumen         `json:"resumen"`
 	Casos    []eval.ResultadoCaso `json:"casos"`
 }
@@ -49,14 +50,15 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	motoresF := fs.String("motores", "", "motores a consultar, separados por coma (van como engines)")
 	solo := fs.Bool("solo", false, "con -motores: consultar sólo esos motores, sin los de la categoría")
 	tiposF := fs.String("tipos", "", "correr sólo los casos de estos tipos, separados por coma")
+	orden := fs.String("orden", "", "orden que pide el banco: searxng, familias o modelo (vacío = el de fábrica de la Searchgirl)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	motores := lista(*motoresF)
 	tipos := lista(*tiposF)
 	bu, err := url.Parse(*base)
-	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) {
-		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2]")
+	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) || !ordenValido(*orden) {
+		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2] [-orden searxng|familias|modelo]")
 		return 2
 	}
 	tok, err := os.ReadFile(*tokenFile)
@@ -92,7 +94,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		}
 		casos = elegidos
 	}
-	op := eval.Opciones{Motores: motores, Solo: *solo}
+	op := eval.Opciones{Motores: motores, Solo: *solo, Orden: *orden}
 
 	hc := &http.Client{Timeout: 90 * time.Second}
 	ctx := context.Background()
@@ -102,7 +104,9 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		if i > 0 && *pausa > 0 {
 			dormir(*pausa)
 		}
+		inicio := time.Now()
 		resp, err := eval.Buscar(ctx, hc, *base, token, c, op)
+		ms := time.Since(inicio).Milliseconds()
 		var r eval.ResultadoCaso
 		if err != nil {
 			r = eval.ResultadoCaso{ID: c.ID, Error: err.Error()}
@@ -110,6 +114,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 			respuestas[c.ID] = resp
 			r = eval.Medir(c, resp)
 		}
+		r.Ms = ms
 		rs = append(rs, r)
 		switch {
 		case r.Error != "":
@@ -124,6 +129,10 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	res := eval.Resumir(rs, respuestas, casos)
 	fmt.Fprintf(stdout, "\n%d casos · top 3: %d · top 10: %d · MRR: %.3f · errores: %d\n",
 		res.Casos, res.Top3, res.Top10, res.MRR, res.Errores)
+	fmt.Fprintf(stdout, "tiempo promedio %.1fs · máximo %.1fs\n", float64(res.MsPromedio)/1000, float64(res.MsMax)/1000)
+	if res.ConAvisoOrden > 0 {
+		fmt.Fprintf(stdout, "%d casos sin el orden pedido (ver aviso_orden)\n", res.ConAvisoOrden)
+	}
 	tabla := make([]string, 0, len(res.PorMotor))
 	for m := range res.PorMotor {
 		tabla = append(tabla, m)
@@ -151,6 +160,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		Motores:  motores,
 		Solo:     *solo,
 		Tipos:    tipos,
+		Orden:    *orden,
 		Resumen:  res,
 		Casos:    rs,
 	}
@@ -166,6 +176,15 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, "\nreporte:", path)
 	return 0
+}
+
+// ordenValido acepta vacío (el de fábrica) o uno de los órdenes de la API.
+func ordenValido(o string) bool {
+	switch o {
+	case "", "searxng", "familias", "modelo":
+		return true
+	}
+	return false
 }
 
 // lista parte "a, b,,c" en [a b c].

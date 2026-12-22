@@ -32,6 +32,17 @@ searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -motores b
 
 Las búsquedas del banco nunca van a la memoria: van con `memoria=no`.
 
+## Comparar órdenes
+
+```
+searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -orden familias -etiqueta orden-familias
+```
+
+- `-orden` pide `searxng`, `familias` o `modelo` (ver el README principal). Sin `-orden` rige el
+  de fábrica de esa Searchgirl. El reporte lo anota.
+- El resumen dice cuánto tardó cada búsqueda en promedio y la más lenta (sin la pausa). Con
+  `modelo`, dice también en cuántos casos el modelo no llegó a ordenar (`aviso_orden`).
+
 ## Dos tokens
 
 - `banco`: sin motores privados. Es el de todos los días y no cuesta nada.

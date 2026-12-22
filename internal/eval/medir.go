@@ -55,6 +55,8 @@ type ResultadoCaso struct {
 	Puesto         int      `json:"puesto"`
 	MotoresAcierto []string `json:"motores_acierto,omitempty"`
 	Error          string   `json:"error,omitempty"`
+	// Ms es lo que tardó la búsqueda, medido en el banco (sin la pausa).
+	Ms int64 `json:"ms,omitempty"`
 }
 
 // Medir busca el primer aceptable en la respuesta.
@@ -93,6 +95,12 @@ type Resumen struct {
 	Errores  int              `json:"errores"`
 	MRR      float64          `json:"mrr"`
 	PorMotor map[string]Motor `json:"por_motor"`
+	// MsPromedio y MsMax son los tiempos de los casos sin error.
+	MsPromedio int64 `json:"ms_promedio"`
+	MsMax      int64 `json:"ms_max"`
+	// ConAvisoOrden cuenta los casos en que no se pudo aplicar el orden
+	// pedido (por ejemplo, el modelo no contestó a tiempo).
+	ConAvisoOrden int `json:"con_aviso_orden,omitempty"`
 }
 
 // Resumir junta los resultados de una corrida. respuestas (por id de caso)
@@ -104,11 +112,15 @@ func Resumir(rs []ResultadoCaso, respuestas map[string]*searx.Response, casos []
 		porID[c.ID] = c
 	}
 	var suma float64
+	var msSuma, msCasos int64
 	for _, r := range rs {
 		if r.Error != "" {
 			s.Errores++
 			continue
 		}
+		msSuma += r.Ms
+		msCasos++
+		s.MsMax = max(s.MsMax, r.Ms)
 		if r.Puesto > 0 {
 			suma += 1 / float64(r.Puesto)
 			if r.Puesto <= 3 {
@@ -121,6 +133,9 @@ func Resumir(rs []ResultadoCaso, respuestas map[string]*searx.Response, casos []
 		resp := respuestas[r.ID]
 		if resp == nil {
 			continue
+		}
+		if resp.Meta.AvisoOrden != "" {
+			s.ConAvisoOrden++
 		}
 		trajeron := map[string]bool{}
 		for _, res := range resp.Results {
@@ -157,6 +172,9 @@ func Resumir(rs []ResultadoCaso, respuestas map[string]*searx.Response, casos []
 	}
 	if s.Casos > 0 {
 		s.MRR = suma / float64(s.Casos)
+	}
+	if msCasos > 0 {
+		s.MsPromedio = msSuma / msCasos
 	}
 	return s
 }

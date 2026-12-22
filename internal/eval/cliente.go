@@ -22,6 +22,8 @@ const esperaMax = 120 * time.Second
 type Opciones struct {
 	Motores []string
 	Solo    bool
+	// Orden, si no está vacío, va como orden (searxng, familias o modelo).
+	Orden string
 }
 
 // Buscar corre un caso contra la API de una Searchgirl. Si la fila del ritmo
@@ -34,6 +36,9 @@ func Buscar(ctx context.Context, hc *http.Client, base, token string, c Caso, op
 		if op.Solo {
 			q.Set("solo_motores", "1")
 		}
+	}
+	if op.Orden != "" {
+		q.Set("orden", op.Orden)
 	}
 	if c.Categoria != "" {
 		q.Set("category", c.Categoria)

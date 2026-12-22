@@ -87,3 +87,13 @@ func TestBuscarMotoresSolo(t *testing.T) {
 		t.Fatalf("sin Solo: pedido = %v", got)
 	}
 }
+
+// El banco puede pedir un orden; sin Orden no manda el parámetro.
+func TestBuscarMandaOrden(t *testing.T) {
+	if got := pedidoDelBanco(t, Opciones{Orden: "modelo"}); got.Get("orden") != "modelo" {
+		t.Fatalf("orden = %q, quiero modelo", got.Get("orden"))
+	}
+	if got := pedidoDelBanco(t, Opciones{}); got.Has("orden") {
+		t.Fatalf("sin Orden: pedido = %v", got)
+	}
+}

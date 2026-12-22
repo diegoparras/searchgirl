@@ -106,3 +106,18 @@ func TestResumirRespondio(t *testing.T) {
 		t.Fatalf("baidu = %+v, quiero respondio 1 y aportes 0", got)
 	}
 }
+
+// Los tiempos se promedian sobre los casos sin error; los avisos de orden se
+// cuentan.
+func TestResumirTiempos(t *testing.T) {
+	casos := []Caso{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	rs := []ResultadoCaso{{ID: "a", Ms: 100}, {ID: "b", Ms: 300}, {ID: "c", Error: "HTTP 500", Ms: 900}}
+	respuestas := map[string]*searx.Response{
+		"a": {Meta: searx.Meta{AvisoOrden: "respuesta del modelo ilegible"}},
+		"b": {},
+	}
+	got := Resumir(rs, respuestas, casos)
+	if got.MsPromedio != 200 || got.MsMax != 300 || got.ConAvisoOrden != 1 {
+		t.Fatalf("promedio %d, máximo %d, con aviso %d; quiero 200, 300 y 1", got.MsPromedio, got.MsMax, got.ConAvisoOrden)
+	}
+}
