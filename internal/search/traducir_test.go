@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/diegoparras/searchgirl/internal/searx"
 )
 
 func codigos(is []Idioma) []string {
@@ -76,5 +78,25 @@ func TestPromptTraducirBusquedaNombraIdiomas(t *testing.T) {
 		if !strings.Contains(p, s) {
 			t.Errorf("el pedido no dice %q:\n%s", s, p)
 		}
+	}
+}
+
+func TestLeerResultadosTraducidos(t *testing.T) {
+	resp := "Listo:\n1. Bolso de cuero ||| Hecho a mano\n2) Cartera con tachas\n7. fuera ||| x"
+	want := map[int][2]string{1: {"Bolso de cuero", "Hecho a mano"}, 2: {"Cartera con tachas", ""}}
+	if got := leerResultadosTraducidos(resp, 2); !reflect.DeepEqual(got, want) {
+		t.Fatalf("leerResultadosTraducidos = %v, quiero %v", got, want)
+	}
+}
+
+func TestPromptTraducirResultadosRecorta(t *testing.T) {
+	zh, _ := idiomaDe("zh")
+	largo := strings.Repeat("长", 300)
+	p := promptTraducirResultados([]searx.Result{{Title: "铆钉包", Snippet: largo}}, zh)
+	if strings.Contains(p, largo) || !strings.Contains(p, strings.Repeat("长", 200)) {
+		t.Fatalf("el resumen no quedó recortado a 200:\n%s", p)
+	}
+	if !strings.Contains(p, "chino") || !strings.Contains(p, "1. 铆钉包 ||| ") {
+		t.Fatalf("pedido:\n%s", p)
 	}
 }

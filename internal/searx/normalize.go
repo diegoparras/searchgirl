@@ -23,6 +23,12 @@ type Result struct {
 	Score     float64  `json:"score"`
 	Published string   `json:"published,omitempty"`
 	Thumbnail string   `json:"thumbnail,omitempty"`
+	// Idioma marca un resultado de buscar en el mundo (código: zh, en...).
+	Idioma string `json:"idioma,omitempty"`
+	// TituloOriginal y ResumenOriginal guardan el texto en su idioma cuando
+	// Title y Snippet vienen traducidos al castellano.
+	TituloOriginal  string `json:"titulo_original,omitempty"`
+	ResumenOriginal string `json:"resumen_original,omitempty"`
 }
 
 type InfoboxLink struct {
@@ -52,6 +58,10 @@ type Meta struct {
 	Orden string `json:"orden,omitempty"`
 	// AvisoOrden dice por qué no se pudo aplicar el orden pedido.
 	AvisoOrden string `json:"aviso_orden,omitempty"`
+	// Mundo son los idiomas que se consultaron con buscar en el mundo.
+	Mundo []string `json:"mundo,omitempty"`
+	// AvisoMundo dice qué parte del mundo no se pudo hacer.
+	AvisoMundo string `json:"aviso_mundo,omitempty"`
 }
 
 type Response struct {
@@ -83,6 +93,9 @@ func (r *Response) Clone() *Response {
 	out.Suggestions = append([]string{}, r.Suggestions...)
 	out.Corrections = append([]string{}, r.Corrections...)
 	out.Meta.EnginesFailed = append([]string{}, r.Meta.EnginesFailed...)
+	if r.Meta.Mundo != nil {
+		out.Meta.Mundo = append([]string{}, r.Meta.Mundo...)
+	}
 	return &out
 }
 

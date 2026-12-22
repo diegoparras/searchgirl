@@ -110,3 +110,12 @@ func TestFlexiString(t *testing.T) {
 		t.Errorf("missing key = %q", s)
 	}
 }
+
+func TestCloneCopiaMundo(t *testing.T) {
+	r := &Response{Meta: Meta{Mundo: []string{"zh"}}}
+	c := r.Clone()
+	c.Meta.Mundo[0] = "en"
+	if r.Meta.Mundo[0] != "zh" {
+		t.Fatal("el clon comparte Meta.Mundo con el original")
+	}
+}

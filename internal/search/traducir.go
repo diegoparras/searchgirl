@@ -3,9 +3,12 @@ package search
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/diegoparras/searchgirl/internal/searx"
 )
 
 var entreComillas = regexp.MustCompile(`"([^"]+)"`)
@@ -105,6 +108,49 @@ func leerTraducciones(respuesta string, idiomas []Idioma) map[string]string {
 		}
 		if _, ya := out[cod]; !ya {
 			out[cod] = txt
+		}
+	}
+	return out
+}
+
+// promptTraducirResultados pide los títulos y resúmenes de un idioma en
+// castellano, una línea por resultado: "N. título ||| resumen".
+func promptTraducirResultados(rs []searx.Result, idioma Idioma) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Traducí al castellano estos resultados de búsqueda, que están en %s.\n", idioma.Nombre)
+	b.WriteString("No traduzcas marcas ni nombres propios.\n")
+	b.WriteString("Respondé sólo una línea por resultado, con el mismo número y la misma forma: número, punto, título, ||| y resumen. Sin otro texto.\n\n")
+	for i, r := range rs {
+		fmt.Fprintf(&b, "%d. %s ||| %s\n", i+1, unaLinea(r.Title), unaLinea(recortar(r.Snippet, 200)))
+	}
+	return b.String()
+}
+
+// unaLinea junta en una línea un texto que trae saltos.
+func unaLinea(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+var numeroDeLinea = regexp.MustCompile(`^(\d+)\s*[.)]\s*(.*)$`)
+
+// leerResultadosTraducidos saca de la respuesta, por número de resultado
+// (1..n), el título y el resumen traducidos.
+func leerResultadosTraducidos(respuesta string, n int) map[int][2]string {
+	out := map[int][2]string{}
+	for _, l := range strings.Split(respuesta, "\n") {
+		m := numeroDeLinea.FindStringSubmatch(limpiarLinea(l))
+		if m == nil {
+			continue
+		}
+		i, err := strconv.Atoi(m[1])
+		if err != nil || i < 1 || i > n {
+			continue
+		}
+		tit, res, _ := strings.Cut(m[2], "|||")
+		tit, res = sinComillas(tit), sinComillas(res)
+		if tit == "" {
+			continue
+		}
+		if _, ya := out[i]; !ya {
+			out[i] = [2]string{tit, res}
 		}
 	}
 	return out
