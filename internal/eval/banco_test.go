@@ -32,6 +32,35 @@ func TestBancoDelRepoEsValido(t *testing.T) {
 			t.Errorf("tipo %q: %d casos, quiero al menos 3", tipo, porTipo[tipo])
 		}
 	}
+	// Casos escritos en el idioma de los motores de ese idioma: el chino, el
+	// ruso y el coreano no se escriben con letras latinas.
+	idiomas := map[string]string{"chino": "zh", "ruso": "ru", "coreano": "ko", "checo": "cs"}
+	for tipo := range idiomas {
+		if porTipo[tipo] < 3 {
+			t.Errorf("tipo %q: %d casos, quiero al menos 3", tipo, porTipo[tipo])
+		}
+	}
+	for _, c := range casos {
+		idioma, ok := idiomas[c.Tipo]
+		if !ok {
+			continue
+		}
+		if c.Idioma != idioma {
+			t.Errorf("%s: idioma %q, quiero %q", c.ID, c.Idioma, idioma)
+		}
+		if c.Tipo != "checo" && !tieneNoASCII(c.Consulta) {
+			t.Errorf("%s: la consulta %q no está escrita en %s", c.ID, c.Consulta, c.Tipo)
+		}
+	}
+}
+
+func tieneNoASCII(s string) bool {
+	for _, r := range s {
+		if r > 127 {
+			return true
+		}
+	}
+	return false
 }
 
 func TestCargarBancoValida(t *testing.T) {

@@ -50,6 +50,22 @@
     {"id": "mundo-taobao-carteras", "tipo": "mundo", "consulta": "carteras de cuero al por mayor en Taobao o 1688", "aceptables": ["taobao.com", "1688.com", "tmall.com"]},
     {"id": "mundo-habr-go", "tipo": "mundo", "consulta": "artículo en Habr sobre concurrencia en Go", "aceptables": ["habr.com"]},
     {"id": "mundo-yandex-market", "tipo": "mundo", "consulta": "precio del iPhone en Yandex Market", "aceptables": ["market.yandex.ru"]},
-    {"id": "mundo-naver-seul", "tipo": "mundo", "consulta": "blog de Naver sobre cafeterías en Seúl", "aceptables": ["blog.naver.com", "naver.com"]}
+    {"id": "mundo-naver-seul", "tipo": "mundo", "consulta": "blog de Naver sobre cafeterías en Seúl", "aceptables": ["blog.naver.com", "naver.com"]},
+
+    {"id": "zh-luxun-baike", "tipo": "chino", "consulta": "鲁迅 百度百科", "idioma": "zh", "aceptables": ["baike.baidu.com"]},
+    {"id": "zh-zhihu-python", "tipo": "chino", "consulta": "知乎 如何学习 Python", "idioma": "zh", "aceptables": ["zhihu.com"]},
+    {"id": "zh-taobao", "tipo": "chino", "consulta": "淘宝网 首页", "idioma": "zh", "aceptables": ["taobao.com", "tmall.com"]},
+
+    {"id": "ru-habr-go", "tipo": "ruso", "consulta": "Хабр горутины в Go", "idioma": "ru", "aceptables": ["habr.com"]},
+    {"id": "ru-wiki-pushkin", "tipo": "ruso", "consulta": "Пушкин Александр Сергеевич биография", "idioma": "ru", "aceptables": ["ru.wikipedia.org"]},
+    {"id": "ru-yandex-market", "tipo": "ruso", "consulta": "Яндекс Маркет смартфоны", "idioma": "ru", "aceptables": ["market.yandex.ru"]},
+
+    {"id": "ko-naver-cafe", "tipo": "coreano", "consulta": "서울 카페 추천 네이버 블로그", "idioma": "ko", "aceptables": ["blog.naver.com", "naver.com"]},
+    {"id": "ko-namu-sejong", "tipo": "coreano", "consulta": "세종대왕 나무위키", "idioma": "ko", "aceptables": ["namu.wiki"]},
+    {"id": "ko-wiki-busan", "tipo": "coreano", "consulta": "부산 위키백과", "idioma": "ko", "aceptables": ["ko.wikipedia.org"]},
+
+    {"id": "cs-seznam-zpravy", "tipo": "checo", "consulta": "Seznam Zprávy", "idioma": "cs", "aceptables": ["seznamzpravy.cz", "seznam.cz"]},
+    {"id": "cs-wiki-praha", "tipo": "checo", "consulta": "Praha Wikipedie", "idioma": "cs", "aceptables": ["cs.wikipedia.org"]},
+    {"id": "cs-sreality", "tipo": "checo", "consulta": "byty k pronájmu Praha Sreality", "idioma": "cs", "aceptables": ["sreality.cz"]}
   ]
 }
