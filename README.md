@@ -71,6 +71,20 @@ ISO), independiente del JSON crudo de SearXNG.
 
 Sin `orden` rige el de fábrica (`searxng`). La página web no lo manda.
 
+Medido con el banco el 22/12/2026 (70 casos; MRR = qué tan arriba aparece la respuesta, 1 es
+siempre primera):
+
+| Orden | 56 casos de siempre (top 3 · MRR) | 14 enterrados (top 10 · MRR) | Tiempo por búsqueda |
+|---|---|---|---|
+| `searxng` | 51 · 0,850 | 7 · 0,176 | 2,2 s |
+| `familias` | 48 · 0,779 | 11 · 0,167 | 2,0 s |
+| `modelo` (qwen3-vl 4B en Ollama) | 48 · 0,832 | 10 · 0,155 | 9,4 s (máx. 14 s) |
+
+Por eso el de fábrica sigue siendo `searxng`. Contar a Bing, DuckDuckGo y Yahoo como un solo
+voto empeora los casos de siempre: que coincidan es una buena señal. El modelo local tarda más del
+cuádruple y tampoco mejora; con un modelo más grande el resultado puede ser otro, y el banco
+sirve para medirlo (`searchgirl eval -orden modelo`).
+
 ### 3. MCP (para Claude Code, Claude Desktop o cualquier cliente MCP)
 
 El servidor MCP corre en `http://localhost:8089/mcp` (transporte streamable HTTP). Tools:

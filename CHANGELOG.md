@@ -16,6 +16,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); vers
   `meta.aviso_orden` dice por qué. `meta.orden` dice qué orden se aplicó.
 - **El banco compara órdenes.** `searchgirl eval -orden familias` pide ese orden; el reporte
   suma cuánto tardó cada búsqueda.
+- **Casos enterrados en el banco** (70 casos): búsquedas con la respuesta entre el puesto 4 y
+  el 20. Medido con los tres órdenes, ninguno mejora al de SearXNG (números en el README):
+  el de fábrica sigue siendo `searxng`.
 
 ## [0.8.1] — 2026-12-22
 
