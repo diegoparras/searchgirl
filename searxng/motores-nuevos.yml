@@ -1,0 +1,48 @@
+# Motores nuevos que quedan PRENDIDOS (etapa 2), elegidos con el banco el
+# 2026-12-22 (searchgirl eval -motores <nombre> -solo) contra SearXNG
+# 2026.12.22. Cada uno se probó directo y por WARP; acá va la salida que anduvo.
+#
+# Cómo se usa: en el settings.yml del servidor (File Mount del servicio searxng
+# en EasyPanel), BORRAR el bloque de prueba (searxng/prueba-motores.yml) si
+# está, y pegar desde "- name: tonline" hasta el final AL FINAL de la lista
+# "engines:", con la misma sangría que los demás motores. Deploy de searxng.
+#
+# Generales (entran en todas las búsquedas):
+#   - tonline: contestó 21 de 34 casos y en los 21 trajo la respuesta entre los
+#     3 primeros. Directo y por WARP dan lo mismo: va directo.
+#   - mwmbl: índice propio, chico. Contestó 27 de 34 y acertó en 17. Por WARP
+#     no contesta: va directo.
+# De otro idioma (Searchgirl los apaga en las búsquedas que no son en su
+# idioma, ver SEARCHGIRL_MOTORES_IDIOMA):
+#   - 360search (chino): 3 de 3 directo; por WARP no contesta.
+#   - yandex (ruso): 3 de 3, directo y por WARP.
+#   - naver (coreano): 2 de 3, directo y por WARP.
+#   - seznam (checo): 3 de 3, directo y por WARP.
+#   - quark warp (chino): sólo anda por WARP, y flojo (contestó 2 de 3, acertó
+#     1). Va de repuesto. Necesita la red "warp" en outgoing.networks
+#     (proxies: socks5h://escriba_warp:1080); sin esa red, se saca.
+#
+# Quedan apagados: baidu, sogou, startpage, yacy, yep y gmx (no contestaron
+# nada por ninguna salida), y brave sin API y wiby (contestaron algunas veces
+# pero nunca con la respuesta correcta).
+
+  - name: tonline
+    inactive: false
+    disabled: false
+  - name: mwmbl
+    disabled: false
+  - name: 360search
+    disabled: false
+  - name: yandex
+    disabled: false
+  - name: naver
+    disabled: false
+  - name: seznam
+    disabled: false
+  - name: quark warp
+    engine: quark
+    quark_category: general
+    categories: [general]
+    shortcut: xwqk
+    network: warp
+    disabled: false

@@ -266,6 +266,23 @@ apaga también `baidu warp` en las búsquedas que no son en chino. Si cambiás
 Por ejemplo, para agregar un motor chino nuevo:
 `zh:baidu,sogou,360search,quark,nuevo;ru:yandex;ko:naver;cs:seznam`.
 
+### Prender los motores nuevos
+
+`searxng/motores-nuevos.yml` tiene los motores que pasaron la prueba del 2026-12-22, cada uno
+por la salida que anduvo: t-online y Mwmbl en General, y 360 (chino), Yandex (ruso), Naver
+(coreano) y Seznam (checo), todos directo. Quark (chino) va de repuesto y sólo por WARP. El
+`searxng/settings.yml` del repo ya trae los seis directos; Quark no, porque necesita la red `warp`.
+
+1. **Servicio `searxng`**, File Mount del `settings.yml`: borrá el bloque de prueba si está
+   (desde `- name: startpage` hasta `- name: yep warp` y sus líneas). Pegá el de
+   `searxng/motores-nuevos.yml` (desde `- name: tonline` hasta el final) al final de la lista
+   `engines:`, con la misma sangría. Sin la red `warp` en `outgoing.networks`, sacá el último
+   (`quark warp`). **Deploy** de `searxng`.
+2. **Reiniciar `searchgirl`**: guarda la lista de motores de SearXNG por una hora, y hasta
+   entonces no ve los nuevos ni los apaga por idioma.
+3. **Verificar**: los registros de `searxng` no muestran errores nuevos, y en una búsqueda en
+   castellano ningún resultado viene de Yandex, Naver, Seznam, 360 ni Quark.
+
 ### Banco de prueba
 
 `searchgirl eval` mide la calidad: corre 56 búsquedas fijas contra la API y dice en qué puesto
