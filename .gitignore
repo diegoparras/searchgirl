@@ -8,3 +8,6 @@ cover.out
 cover.html
 *.tmp
 test_*.txt
+
+# Espacio de trabajo local de las herramientas (bocetos, planes en curso)
+.superpowers/
