@@ -140,3 +140,39 @@ func TestRunEvalSinBase(t *testing.T) {
 		t.Fatalf("stderr no explica el uso: %s", errb.String())
 	}
 }
+
+// -tipos corre sólo los casos de esos tipos.
+func TestRunEvalFiltraTipos(t *testing.T) {
+	sinPausa(t)
+	var n int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		_, _ = w.Write([]byte(`{"results":[{"url":"https://x.com"}]}`))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	banco := filepath.Join(dir, "banco.json")
+	_ = os.WriteFile(banco, []byte(`{"casos":[
+		{"id":"s","tipo":"sitio","consulta":"s","aceptables":["x.com"]},
+		{"id":"d","tipo":"dato","consulta":"d","aceptables":["x.com"]},
+		{"id":"c","tipo":"chino","consulta":"c","idioma":"zh","aceptables":["x.com"]}]}`), 0o600)
+	tok := filepath.Join(dir, "token")
+	_ = os.WriteFile(tok, []byte("t"), 0o600)
+	var out, errb bytes.Buffer
+	code := runEval([]string{"-base", srv.URL, "-token-file", tok, "-banco", banco, "-salida", dir, "-tipos", "chino,dato"}, &out, &errb)
+	if code != 0 || n != 2 || !strings.Contains(out.String(), "2 casos") {
+		t.Fatalf("exit %d, pedidos %d, salida:\n%s%s", code, n, out.String(), errb.String())
+	}
+	errb.Reset()
+	if code := runEval([]string{"-base", srv.URL, "-token-file", tok, "-banco", banco, "-salida", dir, "-tipos", "marciano"}, &out, &errb); code != 2 || !strings.Contains(errb.String(), "chino") {
+		t.Fatalf("tipo desconocido: exit %d, stderr %q", code, errb.String())
+	}
+}
+
+// -solo sin -motores no tiene qué probar.
+func TestRunEvalSoloSinMotores(t *testing.T) {
+	var out, errb bytes.Buffer
+	if code := runEval([]string{"-base", "https://x", "-token-file", "x", "-solo"}, &out, &errb); code != 2 || !strings.Contains(errb.String(), "uso:") {
+		t.Fatalf("exit %d, stderr %q", code, errb.String())
+	}
+}

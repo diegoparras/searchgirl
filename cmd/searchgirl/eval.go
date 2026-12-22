@@ -26,6 +26,9 @@ type reporte struct {
 	BaseHost string               `json:"base_host"`
 	Version  string               `json:"version"`
 	Pausa    string               `json:"pausa"`
+	Motores  []string             `json:"motores,omitempty"`
+	Solo     bool                 `json:"solo,omitempty"`
+	Tipos    []string             `json:"tipos,omitempty"`
 	Resumen  eval.Resumen         `json:"resumen"`
 	Casos    []eval.ResultadoCaso `json:"casos"`
 }
@@ -43,12 +46,17 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	etiqueta := fs.String("etiqueta", "medicion", "nombre de esta corrida, va en el archivo del reporte")
 	salida := fs.String("salida", "eval/resultados", "carpeta donde se escribe el reporte")
 	pausa := fs.Duration("pausa", 20*time.Second, "espera entre una búsqueda y la siguiente: una ráfaga hace que Google y Bing bloqueen la salida (0 = sin pausa)")
+	motoresF := fs.String("motores", "", "motores a consultar, separados por coma (van como engines)")
+	solo := fs.Bool("solo", false, "con -motores: consultar sólo esos motores, sin los de la categoría")
+	tiposF := fs.String("tipos", "", "correr sólo los casos de estos tipos, separados por coma")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	motores := lista(*motoresF)
+	tipos := lista(*tiposF)
 	bu, err := url.Parse(*base)
-	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" {
-		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s]")
+	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) {
+		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2]")
 		return 2
 	}
 	tok, err := os.ReadFile(*tokenFile)
@@ -62,6 +70,29 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "searchgirl eval:", err)
 		return 1
 	}
+	if len(tipos) > 0 {
+		todos := map[string]bool{}
+		var elegidos []eval.Caso
+		for _, c := range casos {
+			todos[c.Tipo] = true
+			for _, t := range tipos {
+				if c.Tipo == t {
+					elegidos = append(elegidos, c)
+				}
+			}
+		}
+		if len(elegidos) == 0 {
+			hay := make([]string, 0, len(todos))
+			for t := range todos {
+				hay = append(hay, t)
+			}
+			sort.Strings(hay)
+			fmt.Fprintln(stderr, "searchgirl eval: ningún caso de esos tipos; hay:", strings.Join(hay, ", "))
+			return 2
+		}
+		casos = elegidos
+	}
+	op := eval.Opciones{Motores: motores, Solo: *solo}
 
 	hc := &http.Client{Timeout: 90 * time.Second}
 	ctx := context.Background()
@@ -71,7 +102,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		if i > 0 && *pausa > 0 {
 			dormir(*pausa)
 		}
-		resp, err := eval.Buscar(ctx, hc, *base, token, c)
+		resp, err := eval.Buscar(ctx, hc, *base, token, c, op)
 		var r eval.ResultadoCaso
 		if err != nil {
 			r = eval.ResultadoCaso{ID: c.ID, Error: err.Error()}
@@ -93,19 +124,19 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	res := eval.Resumir(rs, respuestas, casos)
 	fmt.Fprintf(stdout, "\n%d casos · top 3: %d · top 10: %d · MRR: %.3f · errores: %d\n",
 		res.Casos, res.Top3, res.Top10, res.MRR, res.Errores)
-	motores := make([]string, 0, len(res.PorMotor))
+	tabla := make([]string, 0, len(res.PorMotor))
 	for m := range res.PorMotor {
-		motores = append(motores, m)
+		tabla = append(tabla, m)
 	}
-	sort.Slice(motores, func(i, j int) bool {
-		a, b := res.PorMotor[motores[i]], res.PorMotor[motores[j]]
+	sort.Slice(tabla, func(i, j int) bool {
+		a, b := res.PorMotor[tabla[i]], res.PorMotor[tabla[j]]
 		if a.Aportes != b.Aportes {
 			return a.Aportes > b.Aportes
 		}
-		return motores[i] < motores[j]
+		return tabla[i] < tabla[j]
 	})
 	fmt.Fprintf(stdout, "\n%-22s %8s %7s %7s\n", "motor", "aportes", "únicos", "fallas")
-	for _, m := range motores {
+	for _, m := range tabla {
 		p := res.PorMotor[m]
 		fmt.Fprintf(stdout, "%-22s %8d %7d %7d\n", m, p.Aportes, p.Unicos, p.Fallas)
 	}
@@ -117,6 +148,9 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		BaseHost: bu.Host,
 		Version:  version,
 		Pausa:    pausa.String(),
+		Motores:  motores,
+		Solo:     *solo,
+		Tipos:    tipos,
 		Resumen:  res,
 		Casos:    rs,
 	}
@@ -132,4 +166,15 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, "\nreporte:", path)
 	return 0
+}
+
+// lista parte "a, b,,c" en [a b c].
+func lista(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 )
@@ -26,7 +27,7 @@ func TestBuscarReintentaTras503(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	resp, err := Buscar(context.Background(), srv.Client(), srv.URL, "secreto", Caso{ID: "a", Consulta: "afip", Categoria: "general"})
+	resp, err := Buscar(context.Background(), srv.Client(), srv.URL, "secreto", Caso{ID: "a", Consulta: "afip", Categoria: "general"}, Opciones{})
 	if err != nil {
 		t.Fatalf("Buscar: %v", err)
 	}
@@ -44,10 +45,45 @@ func TestBuscarNoReintentaDosVeces(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := Buscar(context.Background(), srv.Client(), srv.URL, "t", Caso{ID: "a", Consulta: "x"}); err == nil {
+	if _, err := Buscar(context.Background(), srv.Client(), srv.URL, "t", Caso{ID: "a", Consulta: "x"}, Opciones{}); err == nil {
 		t.Fatal("dos 503 seguidos: quería error")
 	}
 	if n.Load() != 2 {
 		t.Fatalf("pedidos = %d, quiero 2", n.Load())
+	}
+}
+
+// pedidoDelBanco devuelve la query que le llega a la API en un pedido del banco.
+func pedidoDelBanco(t *testing.T, op Opciones) url.Values {
+	t.Helper()
+	var got url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	}))
+	defer srv.Close()
+	if _, err := Buscar(context.Background(), srv.Client(), srv.URL, "t", Caso{ID: "a", Consulta: "x"}, op); err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// Las búsquedas del banco son de prueba: nunca van a la memoria.
+func TestBuscarMandaMemoriaNo(t *testing.T) {
+	if got := pedidoDelBanco(t, Opciones{}); got.Get("memoria") != "no" {
+		t.Fatalf("memoria = %q, quiero no", got.Get("memoria"))
+	}
+}
+
+// Para probar un motor: engines con los motores pedidos y, con Solo, sólo
+// ellos (solo_motores=1).
+func TestBuscarMotoresSolo(t *testing.T) {
+	got := pedidoDelBanco(t, Opciones{Motores: []string{"baidu", "sogou"}, Solo: true})
+	if got.Get("engines") != "baidu,sogou" || got.Get("solo_motores") != "1" {
+		t.Fatalf("pedido = %v", got)
+	}
+	got = pedidoDelBanco(t, Opciones{Motores: []string{"baidu"}})
+	if got.Get("engines") != "baidu" || got.Has("solo_motores") {
+		t.Fatalf("sin Solo: pedido = %v", got)
 	}
 }

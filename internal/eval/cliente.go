@@ -17,10 +17,24 @@ import (
 // esperaMax es lo más que el banco espera ante un 503 del ritmo.
 const esperaMax = 120 * time.Second
 
+// Opciones elige con qué motores corre el banco. Motores va como engines; con
+// Solo, sólo esos motores (solo_motores=1), sin los de la categoría.
+type Opciones struct {
+	Motores []string
+	Solo    bool
+}
+
 // Buscar corre un caso contra la API de una Searchgirl. Si la fila del ritmo
 // está llena (503 con Retry-After), espera lo que pide y reintenta una vez.
-func Buscar(ctx context.Context, hc *http.Client, base, token string, c Caso) (*searx.Response, error) {
-	q := url.Values{"q": {c.Consulta}}
+// Las búsquedas del banco son de prueba: siempre van con memoria=no.
+func Buscar(ctx context.Context, hc *http.Client, base, token string, c Caso, op Opciones) (*searx.Response, error) {
+	q := url.Values{"q": {c.Consulta}, "memoria": {"no"}}
+	if len(op.Motores) > 0 {
+		q.Set("engines", strings.Join(op.Motores, ","))
+		if op.Solo {
+			q.Set("solo_motores", "1")
+		}
+	}
 	if c.Categoria != "" {
 		q.Set("category", c.Categoria)
 	}

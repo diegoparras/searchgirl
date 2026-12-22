@@ -16,6 +16,22 @@ búsquedas tienen un aceptable en el top 3 y en el top 10, el MRR (promedio de
 1/puesto) y, por motor, cuántos aciertos aportó, cuántos sólo él y cuántas
 veces falló. El token nunca se imprime ni se guarda.
 
+## Probar un motor
+
+Para ver si un motor sirve, sin tocar las búsquedas de los demás clientes:
+
+```
+searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -motores baidu -solo -tipos chino -etiqueta prueba-baidu
+```
+
+- `-motores` elige los motores (van como `engines`); el motor puede estar
+  apagado en SearXNG (`disabled: true`), pero tiene que estar cargado (no
+  `inactive: true`).
+- `-solo` consulta sólo esos motores, sin sumar los de la categoría.
+- `-tipos` corre sólo los casos de esos tipos (`sitio`, `dato`, `chino`...).
+
+Las búsquedas del banco nunca van a la memoria: van con `memoria=no`.
+
 ## Dos tokens
 
 - `banco`: sin motores privados. Es el de todos los días y no cuesta nada.
