@@ -124,3 +124,28 @@ func TestParseLanguageEngines(t *testing.T) {
 		t.Fatalf("con espacios y mayúsculas = %v", got)
 	}
 }
+
+// La variante "baidu warp" es el mismo motor chino: el filtro la cubre sin
+// tener que nombrarla. Los nombres de la variable van en minúsculas.
+func TestVarianteDeMotorDeIdiomaTambienSeApaga(t *testing.T) {
+	var off string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/config" {
+			_, _ = w.Write([]byte(`{"engines":[
+				{"name":"baidu warp","categories":["general"],"enabled":true},
+				{"name":"baiduzz","categories":["general"],"enabled":true},
+				{"name":"bing","categories":["general"],"enabled":true}]}`))
+			return
+		}
+		off = r.URL.Query().Get("disabled_engines")
+		_, _ = w.Write([]byte(`{"query":"x","results":[]}`))
+	}))
+	defer ts.Close()
+	s := &Service{Client: searx.New(ts.URL, 5*time.Second), DefaultLanguage: "es", LanguageEngines: ParseLanguageEngines("zh:BAIDU", "-")}
+	if _, err := s.Search(context.Background(), Query{Query: "x", Language: "es"}); err != nil {
+		t.Fatal(err)
+	}
+	if off != "baidu warp__general" {
+		t.Fatalf("disabled_engines = %q, quiero baidu warp__general (y no baiduzz)", off)
+	}
+}

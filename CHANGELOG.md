@@ -8,17 +8,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); vers
 - **Probar un motor sin tocar a los demás.** Con `engines` y `solo_motores=1`, la API consulta
   sólo esos motores, sin sumar los de la categoría. Un motor que en SearXNG está cargado pero
   apagado se puede probar así sin que entre en las búsquedas de nadie. Sin `engines` responde
-  400.
+  400. Si SearXNG no tiene cargado el motor pedido (o está mal escrito), SearXNG busca en toda
+  General sin avisar: eso se descarta y el motor figura entre los que fallaron. Los nombres van
+  en minúsculas.
 - **Motores de otro idioma, sólo en su idioma.** Baidu, Sogou, 360, Quark (chino), Yandex
   (ruso), Naver (coreano) y Seznam (checo) se apagan en las búsquedas de otro idioma, para que
   no metan ruido en las búsquedas en castellano. `zh-CN` cuenta como `zh`. Un cliente que los
   pide por `engines` los usa igual. Se configura con `SEARCHGIRL_MOTORES_IDIOMA` (`-` = sin
-  filtro).
+  filtro). Un nombre cubre sus variantes: `baidu` también apaga `baidu warp`.
 - **El banco prueba motores.** `searchgirl eval -motores baidu -solo -tipos chino` corre sólo
   los casos de esos tipos contra esos motores. Las búsquedas del banco ya no van a la memoria
   (`memoria=no`). El banco suma 12 casos escritos en chino, ruso, coreano y checo (56 en total)
   y espera 20 segundos entre búsquedas (`-pausa`): 44 seguidas hicieron que Google y Bing
-  bloquearan la salida de WARP.
+  bloquearan la salida de WARP. La tabla por motor suma la columna "respondió": en cuántos
+  casos trajo al menos un resultado.
 - **Bloque de prueba para SearXNG** (`searxng/prueba-motores.yml`): carga apagados Startpage,
   t-online, GMX, Brave sin API, Baidu, Sogou, 360, Quark, Yandex, Naver, Seznam, Mwmbl, YaCy,
   Wiby y Yep, cada uno directo y por WARP, para probarlos con el banco. Ver DEPLOY.md, "Probar

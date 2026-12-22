@@ -170,7 +170,7 @@ func ParseLanguageEngines(s, def string) map[string][]string {
 		if !ok || lang == "" {
 			continue
 		}
-		if l := ParseEngineList(motores, "-"); len(l) > 0 {
+		if l := lowerAll(ParseEngineList(motores, "-")); len(l) > 0 {
 			out[lang] = l
 		}
 	}
@@ -252,7 +252,7 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		TimeRange:   q.TimeRange,
 		SafeSearch:  safe,
 		Page:        q.Page,
-		Engines:     q.Engines,
+		Engines:     lowerAll(q.Engines),
 		SoloMotores: q.SoloMotores,
 		Tokens:      s.EngineTokens[strings.ToLower(CallerFrom(ctx))],
 	}
@@ -293,11 +293,15 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 // los motores de ella), y junta los resultados. Si el pedido aparte falla, el
 // motor cuenta como fallado y queda lo del principal.
 func (s *Service) searchSplit(ctx context.Context, p searx.Params) (*searx.Response, error) {
-	var sin, otros []string
-	if !p.SoloMotores {
-		sin = s.noLanguageFor(ctx, p)
-		otros = s.otherLanguageFor(ctx, p)
+	if p.SoloMotores {
+		resp, err := s.Client.Search(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		return soloPedidos(resp, p.Engines), nil
 	}
+	sin := s.noLanguageFor(ctx, p)
+	otros := s.otherLanguageFor(ctx, p)
 	if len(sin) == 0 {
 		if len(otros) > 0 {
 			p.DisabledEngines = otros
@@ -332,6 +336,54 @@ func (s *Service) searchSplit(ctx context.Context, p searx.Params) (*searx.Respo
 	merged := searx.Merge(resp, other.resp)
 	merged.Language = p.Language
 	return merged, nil
+}
+
+// soloPedidos deja sólo lo que trajo algún motor pedido. Si SearXNG no tiene
+// cargado ninguno (inactive, mal escrito), busca en silencio en toda General:
+// eso se descarta, y los motores pedidos que no trajeron nada cuentan como
+// fallados, para que una prueba de motores no dé por bueno a uno que no
+// respondió.
+func soloPedidos(resp *searx.Response, pedidos []string) *searx.Response {
+	vistos := map[string]bool{}
+	var quedan []searx.Result
+	for _, r := range resp.Results {
+		suyo := false
+		for _, e := range r.Engines {
+			if slices.Contains(pedidos, e) {
+				vistos[e] = true
+				suyo = true
+			}
+		}
+		if suyo {
+			quedan = append(quedan, r)
+		}
+	}
+	if len(quedan) < len(resp.Results) {
+		// Lo demás (respuestas, infoboxes) también vino de otros motores.
+		resp.Answers, resp.Infoboxes, resp.Suggestions, resp.Corrections = nil, nil, nil, nil
+		resp.Meta.Total = len(quedan)
+	}
+	for i := range quedan {
+		quedan[i].Rank = i + 1
+	}
+	resp.Results = quedan
+	for _, e := range pedidos {
+		if !vistos[e] && !slices.Contains(resp.Meta.EnginesFailed, e) {
+			resp.Meta.EnginesFailed = append(resp.Meta.EnginesFailed, e)
+		}
+	}
+	return resp
+}
+
+func lowerAll(l []string) []string {
+	if l == nil {
+		return nil
+	}
+	out := make([]string, len(l))
+	for i, e := range l {
+		out[i] = strings.ToLower(strings.TrimSpace(e))
+	}
+	return out
 }
 
 // noLanguageFor devuelve los motores de NoLanguageEngines que esta búsqueda
@@ -371,7 +423,8 @@ func (s *Service) noLanguageFor(ctx context.Context, p searx.Params) []string {
 // sumaría por su categoría pero son de otro idioma: se apagan en el pedido.
 // El idioma base es lo anterior al primer "-", en minúsculas (zh-CN → zh);
 // sin idioma o con "all", todos son de otro idioma. Los pedidos por engines
-// se respetan. Si el catálogo no responde, no se apaga nada.
+// se respetan. Un motor nombrado cubre también sus variantes ("baidu" apaga
+// "baidu warp"). Si el catálogo no responde, no se apaga nada.
 func (s *Service) otherLanguageFor(ctx context.Context, p searx.Params) []string {
 	if len(s.LanguageEngines) == 0 {
 		return nil
@@ -381,22 +434,22 @@ func (s *Service) otherLanguageFor(ctx context.Context, p searx.Params) []string
 	if err != nil {
 		return nil
 	}
-	var out []string
+	apagar := map[string]bool{}
 	for lang, motores := range s.LanguageEngines {
 		if lang == base {
 			continue
 		}
-		for _, name := range motores {
-			if slices.Contains(p.Engines, name) {
-				continue
-			}
+		for _, m := range motores {
 			for _, e := range cat[p.Category] {
-				if e.Name == name {
-					out = append(out, name)
-					break
+				if (e.Name == m || strings.HasPrefix(e.Name, m+" ")) && !slices.Contains(p.Engines, e.Name) {
+					apagar[e.Name] = true
 				}
 			}
 		}
+	}
+	out := make([]string, 0, len(apagar))
+	for name := range apagar {
+		out = append(out, name)
 	}
 	sort.Strings(out)
 	return out

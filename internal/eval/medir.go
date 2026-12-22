@@ -77,9 +77,11 @@ func Medir(c Caso, resp *searx.Response) ResultadoCaso {
 // resultados aceptables del top 10 en los que figura; Unicos, los que trajo
 // él solo; Fallas, los casos en que no respondió.
 type Motor struct {
-	Aportes int `json:"aportes"`
-	Unicos  int `json:"unicos"`
-	Fallas  int `json:"fallas"`
+	// Respondio: casos en que el motor trajo al menos un resultado.
+	Respondio int `json:"respondio"`
+	Aportes   int `json:"aportes"`
+	Unicos    int `json:"unicos"`
+	Fallas    int `json:"fallas"`
 }
 
 // Resumen de una corrida. MRR es el promedio de 1/puesto del primer
@@ -119,6 +121,17 @@ func Resumir(rs []ResultadoCaso, respuestas map[string]*searx.Response, casos []
 		resp := respuestas[r.ID]
 		if resp == nil {
 			continue
+		}
+		trajeron := map[string]bool{}
+		for _, res := range resp.Results {
+			for _, e := range res.Engines {
+				trajeron[e] = true
+			}
+		}
+		for e := range trajeron {
+			m := s.PorMotor[e]
+			m.Respondio++
+			s.PorMotor[e] = m
 		}
 		for _, e := range resp.Meta.EnginesFailed {
 			m := s.PorMotor[e]

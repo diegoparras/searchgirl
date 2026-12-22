@@ -90,3 +90,19 @@ func TestResumir(t *testing.T) {
 		t.Fatalf("duckduckgo = %+v", d)
 	}
 }
+
+// Respondio cuenta los casos en que el motor trajo al menos un resultado,
+// acertado o no: un motor que responde vacío no aparece ni en aportes ni en
+// fallas, y la prueba de motores necesita saber si respondió.
+func TestResumirRespondio(t *testing.T) {
+	casos := []Caso{{ID: "a", Aceptables: []string{"ok.com"}}, {ID: "b", Aceptables: []string{"ok.com"}}}
+	rs := []ResultadoCaso{{ID: "a"}, {ID: "b"}}
+	respuestas := map[string]*searx.Response{
+		"a": {Results: []searx.Result{{URL: "https://x.com", Engines: []string{"baidu"}}, {URL: "https://y.com", Engines: []string{"baidu"}}}},
+		"b": {Results: []searx.Result{}},
+	}
+	got := Resumir(rs, respuestas, casos).PorMotor["baidu"]
+	if got.Respondio != 1 || got.Aportes != 0 {
+		t.Fatalf("baidu = %+v, quiero respondio 1 y aportes 0", got)
+	}
+}

@@ -260,8 +260,11 @@ normal, sólo cuando el banco los pide por nombre. Cada uno va directo y por WAR
 3. Probar cada uno con el banco: `searchgirl eval -motores "baidu warp" -solo -tipos chino`.
 4. Para sacarlo, borrás el bloque y deployás `searxng`.
 
-Si un motor que pasa la prueba queda en General con su variante `warp`, sumá ese nombre en
-`SEARCHGIRL_MOTORES_IDIOMA` si es de otro idioma (por ejemplo `zh:baidu warp,sogou`).
+Los motores de otro idioma se filtran por nombre, y el nombre cubre sus variantes: `baidu`
+apaga también `baidu warp` en las búsquedas que no son en chino. Si cambiás
+`SEARCHGIRL_MOTORES_IDIOMA`, poné la lista **entera**: reemplaza a la de fábrica, no se le suma.
+Por ejemplo, para agregar un motor chino nuevo:
+`zh:baidu,sogou,360search,quark,nuevo;ru:yandex;ko:naver;cs:seznam`.
 
 ### Banco de prueba
 

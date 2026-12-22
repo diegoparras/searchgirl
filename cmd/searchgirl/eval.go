@@ -135,10 +135,10 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		}
 		return tabla[i] < tabla[j]
 	})
-	fmt.Fprintf(stdout, "\n%-22s %8s %7s %7s\n", "motor", "aportes", "únicos", "fallas")
+	fmt.Fprintf(stdout, "\n%-22s %9s %8s %7s %7s\n", "motor", "respondió", "aportes", "únicos", "fallas")
 	for _, m := range tabla {
 		p := res.PorMotor[m]
-		fmt.Fprintf(stdout, "%-22s %8d %7d %7d\n", m, p.Aportes, p.Unicos, p.Fallas)
+		fmt.Fprintf(stdout, "%-22s %9d %8d %7d %7d\n", m, p.Respondio, p.Aportes, p.Unicos, p.Fallas)
 	}
 
 	hoy := time.Now()

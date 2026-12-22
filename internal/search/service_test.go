@@ -257,3 +257,32 @@ func TestSoloMotoresCacheAparte(t *testing.T) {
 		t.Fatalf("pedidos a SearXNG = %d, quiero 2", n)
 	}
 }
+
+// SearXNG, si ninguno de los motores pedidos está cargado (inactive, mal
+// escrito), busca en silencio en toda General. En modo solo, lo que no trajo
+// un motor pedido se descarta y los pedidos que no trajeron nada cuentan
+// como fallados: el banco no puede dar por bueno un motor que no respondió.
+func TestSoloMotoresDescartaLoQueNoPidio(t *testing.T) {
+	var engines string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		engines = r.URL.Query().Get("engines")
+		_, _ = w.Write([]byte(`{"query":"x","results":[
+			{"url":"https://bing.example/","title":"B","engines":["bing","yahoo"]},
+			{"url":"https://baidu.example/","title":"D","engines":["baidu warp","bing"]}]}`))
+	}))
+	defer ts.Close()
+	s := &Service{Client: searx.New(ts.URL, time.Second), DefaultLanguage: "es"}
+	resp, err := s.Search(context.Background(), Query{Query: "x", Engines: []string{"Baidu Warp", "startpage warp"}, SoloMotores: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if engines != "baidu warp,startpage warp" {
+		t.Errorf("engines a SearXNG = %q, quiero en minúsculas", engines)
+	}
+	if len(resp.Results) != 1 || resp.Results[0].URL != "https://baidu.example/" {
+		t.Fatalf("resultados = %+v, quiero sólo el de baidu warp", resp.Results)
+	}
+	if !reflect.DeepEqual(resp.Meta.EnginesFailed, []string{"startpage warp"}) {
+		t.Fatalf("fallaron = %v, quiero [startpage warp]", resp.Meta.EnginesFailed)
+	}
+}
