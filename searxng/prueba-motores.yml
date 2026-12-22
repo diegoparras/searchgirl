@@ -1,0 +1,128 @@
+# Bloque de PRUEBA de motores nuevos (etapa 2). No cambia ninguna búsqueda
+# normal: todo va con disabled: true, así que ningún motor de acá entra en
+# General. Sólo se usan cuando el banco los pide por nombre
+# (searchgirl eval -motores <nombre> -solo).
+#
+# Cómo se usa: copiar desde "- name: startpage" hasta el final y pegarlo AL
+# FINAL de la lista "engines:" del settings.yml del servidor (File Mount del
+# servicio searxng en EasyPanel), con la misma sangría que los demás motores.
+# Deploy de searxng. Para sacarlo, se borra el bloque y se deploya.
+#
+# Cada motor va de dos formas:
+#   - directo, con su nombre de siempre (sale con la IP del servidor);
+#   - "<nombre> warp", que sale por la red "residencial" (el túnel de WARP).
+# Los que SearXNG ya trae cargados y apagados (baidu, sogou, 360search, quark,
+# yandex, naver, seznam, gmx, mwmbl, yacy, wiby, yep, brave) no necesitan la
+# variante directa: ya se pueden pedir por nombre. startpage y tonline vienen
+# desactivados del todo (inactive) y acá se cargan.
+#
+# Afuera: marginalia (pide clave de API) y mojeek (ya está en General).
+
+  - name: startpage
+    inactive: false
+    disabled: true
+  - name: tonline
+    inactive: false
+    disabled: true
+
+  - name: startpage warp
+    engine: startpage
+    startpage_categ: web
+    categories: [general, web]
+    shortcut: xwsp
+    network: residencial
+    disabled: true
+  - name: tonline warp
+    engine: tonline
+    shortcut: xwtol
+    network: residencial
+    disabled: true
+  - name: gmx warp
+    engine: gmx
+    shortcut: xwgmx
+    network: residencial
+    disabled: true
+  - name: brave warp
+    engine: brave
+    brave_category: search
+    time_range_support: true
+    paging: true
+    categories: [general, web]
+    shortcut: xwbr
+    network: residencial
+    disabled: true
+  - name: baidu warp
+    engine: baidu
+    baidu_category: general
+    categories: [general]
+    shortcut: xwbd
+    network: residencial
+    disabled: true
+  - name: sogou warp
+    engine: sogou
+    shortcut: xwsg
+    network: residencial
+    disabled: true
+  - name: 360search warp
+    engine: 360search
+    timeout: 20.0
+    shortcut: xw360
+    network: residencial
+    disabled: true
+  - name: quark warp
+    engine: quark
+    quark_category: general
+    categories: [general]
+    shortcut: xwqk
+    network: residencial
+    disabled: true
+  - name: yandex warp
+    engine: yandex
+    search_type: web
+    categories: general
+    shortcut: xwyd
+    network: residencial
+    disabled: true
+  - name: naver warp
+    engine: naver
+    categories: [general, web]
+    shortcut: xwnv
+    network: residencial
+    disabled: true
+  - name: seznam warp
+    engine: seznam
+    shortcut: xwsz
+    network: residencial
+    disabled: true
+  - name: mwmbl warp
+    engine: mwmbl
+    shortcut: xwmw
+    network: residencial
+    disabled: true
+  - name: yacy warp
+    engine: yacy
+    categories: general
+    search_type: text
+    base_url: [https://yacy.searchlab.eu]
+    search_mode: global
+    timeout: 5.0
+    shortcut: xwya
+    network: residencial
+    disabled: true
+  - name: wiby warp
+    engine: json_engine
+    paging: true
+    search_url: https://wiby.me/json/?q={query}&p={pageno}
+    url_query: URL
+    title_query: Title
+    content_query: Snippet
+    categories: [general, blogs]
+    shortcut: xwwb
+    network: residencial
+    disabled: true
+  - name: yep warp
+    engine: yep
+    categories: general
+    shortcut: xwyp
+    network: residencial
+    disabled: true

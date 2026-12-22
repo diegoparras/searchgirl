@@ -245,6 +245,24 @@ opcional: sin la variable, Searchgirl funciona igual.
 Un cliente puede pedir que una búsqueda no quede guardada: `memoria=no` en la API o
 `no_guardar: true` en la herramienta MCP de búsqueda.
 
+### Probar motores nuevos
+
+`searxng/prueba-motores.yml` carga motores nuevos **apagados**: no entran en ninguna búsqueda
+normal, sólo cuando el banco los pide por nombre. Cada uno va directo y por WARP
+(`<nombre> warp`), para ver cuál de las dos salidas anda.
+
+1. **Servicio `searxng`**, File Mount del `settings.yml`: copiá el bloque de
+   `searxng/prueba-motores.yml` (desde `- name: startpage` hasta el final) y pegalo al final de
+   la lista `engines:`, con la misma sangría que los otros motores. **Deploy** de `searxng`.
+2. **Verificar**: los registros de `searxng` no tienen que decir `ambiguous shortcut` ni
+   `can't register engine` para estos motores, y las búsquedas de la página tienen que seguir
+   mostrando los mismos motores de siempre.
+3. Probar cada uno con el banco: `searchgirl eval -motores "baidu warp" -solo -tipos chino`.
+4. Para sacarlo, borrás el bloque y deployás `searxng`.
+
+Si un motor que pasa la prueba queda en General con su variante `warp`, sumá ese nombre en
+`SEARCHGIRL_MOTORES_IDIOMA` si es de otro idioma (por ejemplo `zh:baidu warp,sogou`).
+
 ### Banco de prueba
 
 `searchgirl eval` mide la calidad: corre 56 búsquedas fijas contra la API y dice en qué puesto
