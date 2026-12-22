@@ -45,6 +45,11 @@ type Service struct {
 	// trajeron ellos no va a la memoria. La respuesta al cliente no cambia.
 	PrivateEngines []string
 
+	// LanguageEngines son motores de un idioma (idioma base → motores): sólo
+	// entran cuando la búsqueda está en ese idioma, o si se piden por engines.
+	// Así un buscador chino no mete ruido en una búsqueda en castellano.
+	LanguageEngines map[string][]string
+
 	// Log recibe una línea por cada búsqueda que llega a SearXNG (no las que
 	// salen de la caché): quién buscó, si fue con motores privados, qué
 	// motores trajeron resultados y cuáles fallaron. Nunca la consulta en sí.
@@ -72,6 +77,7 @@ type Service struct {
 //	SEARCHGIRL_SEARXNG_TOKENS    motores privados por cliente: nombre:token,...
 //	SEARCHGIRL_SIN_IDIOMA        motores que se consultan sin idioma (default duckduckgo; "-" = ninguno)
 //	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
+//	SEARCHGIRL_MOTORES_IDIOMA    motores que sólo entran con búsquedas en su idioma ("zh:baidu,sogou;ru:yandex"; "-" = ninguno)
 //	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)
 //	SEARCHGIRL_RITMO_ESPERA_MAX  lo más que un pedido espera turno antes de rechazarse (default 60s)
 func FromEnv() *Service {
@@ -118,6 +124,7 @@ func FromEnv() *Service {
 
 		NoLanguageEngines: ParseEngineList(os.Getenv("SEARCHGIRL_SIN_IDIOMA"), "duckduckgo"),
 		PrivateEngines:    ParseEngineList(os.Getenv("SEARCHGIRL_MOTORES_PRIVADOS"), "braveapi"),
+		LanguageEngines:   ParseLanguageEngines(os.Getenv("SEARCHGIRL_MOTORES_IDIOMA"), DefaultLanguageEngines),
 		Ritmo: &Ritmo{
 			Intervalo: envDuration("SEARCHGIRL_RITMO", 3*time.Second),
 			EsperaMax: envDuration("SEARCHGIRL_RITMO_ESPERA_MAX", time.Minute),
@@ -143,6 +150,33 @@ func envDuration(name string, def time.Duration) time.Duration {
 
 // ParseEngineList lee una lista de motores separados por comas. Vacía da def;
 // "-" da ninguno.
+// DefaultLanguageEngines son los motores de otro idioma que trae SearXNG.
+const DefaultLanguageEngines = "zh:baidu,sogou,360search,quark;ru:yandex;ko:naver;cs:seznam"
+
+// ParseLanguageEngines lee "zh:a,b;ru:c": idioma (en minúsculas) → motores.
+// Vacío usa def; "-" es ninguno. Un idioma sin motores se ignora.
+func ParseLanguageEngines(s, def string) map[string][]string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		s = def
+	}
+	out := map[string][]string{}
+	if s == "-" {
+		return out
+	}
+	for _, grupo := range strings.Split(s, ";") {
+		lang, motores, ok := strings.Cut(grupo, ":")
+		lang = strings.ToLower(strings.TrimSpace(lang))
+		if !ok || lang == "" {
+			continue
+		}
+		if l := ParseEngineList(motores, "-"); len(l) > 0 {
+			out[lang] = l
+		}
+	}
+	return out
+}
+
 func ParseEngineList(s, def string) []string {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -259,15 +293,19 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 // los motores de ella), y junta los resultados. Si el pedido aparte falla, el
 // motor cuenta como fallado y queda lo del principal.
 func (s *Service) searchSplit(ctx context.Context, p searx.Params) (*searx.Response, error) {
-	var sin []string
+	var sin, otros []string
 	if !p.SoloMotores {
 		sin = s.noLanguageFor(ctx, p)
+		otros = s.otherLanguageFor(ctx, p)
 	}
 	if len(sin) == 0 {
+		if len(otros) > 0 {
+			p.DisabledEngines = otros
+		}
 		return s.Client.Search(ctx, p)
 	}
 	main := p
-	main.DisabledEngines = sin
+	main.DisabledEngines = append(append([]string{}, sin...), otros...)
 	main.Engines = without(p.Engines, sin)
 	extra := searx.Params{
 		Query: p.Query, Language: "all", TimeRange: p.TimeRange, SafeSearch: p.SafeSearch,
@@ -326,6 +364,41 @@ func (s *Service) noLanguageFor(ctx context.Context, p searx.Params) []string {
 			out = append(out, name)
 		}
 	}
+	return out
+}
+
+// otherLanguageFor devuelve los motores de LanguageEngines que esta búsqueda
+// sumaría por su categoría pero son de otro idioma: se apagan en el pedido.
+// El idioma base es lo anterior al primer "-", en minúsculas (zh-CN → zh);
+// sin idioma o con "all", todos son de otro idioma. Los pedidos por engines
+// se respetan. Si el catálogo no responde, no se apaga nada.
+func (s *Service) otherLanguageFor(ctx context.Context, p searx.Params) []string {
+	if len(s.LanguageEngines) == 0 {
+		return nil
+	}
+	base, _, _ := strings.Cut(strings.ToLower(p.Language), "-")
+	cat, err := s.Engines(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for lang, motores := range s.LanguageEngines {
+		if lang == base {
+			continue
+		}
+		for _, name := range motores {
+			if slices.Contains(p.Engines, name) {
+				continue
+			}
+			for _, e := range cat[p.Category] {
+				if e.Name == name {
+					out = append(out, name)
+					break
+				}
+			}
+		}
+	}
+	sort.Strings(out)
 	return out
 }
 
