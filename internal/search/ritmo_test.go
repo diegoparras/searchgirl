@@ -85,7 +85,7 @@ func TestRitmoCorteDelContexto(t *testing.T) {
 // anotan en el log; las de la caché salen enseguida, sin turno.
 func TestSearchRespetaElRitmo(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`{"query":"x","results":[]}`))
+		_, _ = w.Write([]byte(`{"query":"x","results":[{"url":"https://a.example/","title":"A","engines":["bing"]}]}`))
 	}))
 	defer ts.Close()
 	var log strings.Builder

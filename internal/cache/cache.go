@@ -42,6 +42,12 @@ func New(ttl time.Duration, max int) *Cache {
 // concurrent callers for the same key) and caches its result. The second
 // return reports whether the value came from cache.
 func (c *Cache) Do(key string, fn func() (any, error)) (any, bool, error) {
+	return c.DoUnless(key, fn, nil)
+}
+
+// DoUnless es Do, pero no guarda el valor si skip (no nil) devuelve true.
+// Quien espera el mismo pedido en curso recibe igual ese valor.
+func (c *Cache) DoUnless(key string, fn func() (any, error), skip func(any) bool) (any, bool, error) {
 	if c == nil || c.ttl <= 0 {
 		v, err := fn()
 		return v, false, err
@@ -67,7 +73,7 @@ func (c *Cache) Do(key string, fn func() (any, error)) (any, bool, error) {
 
 	c.mu.Lock()
 	delete(c.inflight, key)
-	if cl.err == nil {
+	if cl.err == nil && (skip == nil || !skip(cl.val)) {
 		if len(c.entries) >= c.max {
 			c.evictOldestLocked()
 		}

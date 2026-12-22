@@ -263,7 +263,7 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		params.TimeRange, params.SafeSearch, params.Page, strings.Join(params.Engines, ","),
 		strings.Join(params.Tokens, ","), params.SoloMotores)
 	caller := CallerFrom(ctx)
-	val, cached, err := s.SearchCache.Do(key, func() (any, error) {
+	val, cached, err := s.SearchCache.DoUnless(key, func() (any, error) {
 		espera, err := s.Ritmo.Esperar(ctx)
 		if err != nil {
 			s.logSearch(caller, params, nil, espera, err)
@@ -277,7 +277,7 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 			}
 		}
 		return resp, err
-	})
+	}, vacia)
 	if err != nil {
 		return nil, err
 	}
@@ -285,6 +285,14 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 	resp := val.(*searx.Response).Clone()
 	resp.Meta.Cached = cached
 	return resp, nil
+}
+
+// vacia dice si una respuesta no trajo nada (ni resultados, ni respuestas
+// directas, ni infoboxes). No se guarda en la caché: casi siempre es que
+// fallaron los motores, y repetir la búsqueda puede traer resultados.
+func vacia(v any) bool {
+	r, ok := v.(*searx.Response)
+	return !ok || r == nil || (len(r.Results) == 0 && len(r.Answers) == 0 && len(r.Infoboxes) == 0)
 }
 
 // searchSplit hace la búsqueda en SearXNG. Si algún motor de

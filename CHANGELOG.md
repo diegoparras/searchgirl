@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.8.1] — 2026-12-22
+
+### Corregido
+- **Una búsqueda vacía ya no queda en la caché.** Si todos los motores fallaban y la búsqueda
+  volvía sin nada, repetirla durante el rato de la caché devolvía el mismo vacío sin volver a
+  preguntarle a SearXNG. Ahora se vuelve a preguntar. Una búsqueda que sólo trae una respuesta
+  directa (una cotización, por ejemplo) sí se guarda.
+
+### Cambiado
+- **Motores nuevos en SearXNG** (`searxng/motores-nuevos.yml` y `searxng/settings.yml`): Mwmbl
+  en General, y 360 (chino), Yandex (ruso), Naver (coreano) y Seznam (checo) en su idioma,
+  elegidos con el banco. t-online y Quark quedaron afuera: en producción no anduvieron. Ver
+  DEPLOY.md, "Prender los motores nuevos".
+
 ## [0.8.0] — 2026-12-22
 
 ### Agregado

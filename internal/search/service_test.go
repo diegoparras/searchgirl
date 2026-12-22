@@ -41,7 +41,9 @@ func (f *fakeSearx) server(t *testing.T) *httptest.Server {
 		f.mu.Lock()
 		f.tokens = append(f.tokens, r.URL.Query().Get("tokens"))
 		f.mu.Unlock()
-		_, _ = w.Write([]byte(`{"query":"x","results":[]}`))
+		// Con un resultado (de bing y de baidu, para que también quede en las
+		// búsquedas de sólo baidu): una búsqueda vacía no se guarda en la caché.
+		_, _ = w.Write([]byte(`{"query":"x","results":[{"url":"https://a.example/","title":"A","engines":["bing","baidu"]}]}`))
 	}))
 }
 
@@ -284,5 +286,62 @@ func TestSoloMotoresDescartaLoQueNoPidio(t *testing.T) {
 	}
 	if !reflect.DeepEqual(resp.Meta.EnginesFailed, []string{"startpage warp"}) {
 		t.Fatalf("fallaron = %v, quiero [startpage warp]", resp.Meta.EnginesFailed)
+	}
+}
+
+// Una búsqueda que vuelve vacía (por ejemplo, porque fallaron los motores) no
+// queda en la caché: repetirla vuelve a preguntarle a SearXNG.
+func TestBusquedaVaciaNoQuedaEnCache(t *testing.T) {
+	var mu sync.Mutex
+	pedidos := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		pedidos++
+		n := pedidos
+		mu.Unlock()
+		if n == 1 {
+			_, _ = w.Write([]byte(`{"query":"x","results":[],"unresponsive_engines":[["yandex","timeout"]]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"query":"x","results":[{"url":"https://a.example/","title":"A","engines":["yandex"]}]}`))
+	}))
+	defer ts.Close()
+	s := &Service{Client: searx.New(ts.URL, time.Second), DefaultLanguage: "ru", SearchCache: cache.New(time.Minute, 16)}
+
+	primera, err := s.Search(context.Background(), Query{Query: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(primera.Results) != 0 {
+		t.Fatalf("primera = %d resultados, quiero 0", len(primera.Results))
+	}
+	segunda, err := s.Search(context.Background(), Query{Query: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segunda.Results) != 1 || segunda.Meta.Cached {
+		t.Fatalf("segunda = %d resultados, cached=%v; quiero 1 y sin caché", len(segunda.Results), segunda.Meta.Cached)
+	}
+}
+
+// Una búsqueda que sólo trae una respuesta directa (sin resultados) sí se
+// guarda: no está vacía.
+func TestBusquedaConSoloRespuestaQuedaEnCache(t *testing.T) {
+	f := &fakeSearx{}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.tokens = append(f.tokens, r.URL.Query().Get("tokens"))
+		f.mu.Unlock()
+		_, _ = w.Write([]byte(`{"query":"1 usd en ars","results":[],"answers":["1 USD = 1500 ARS"]}`))
+	}))
+	defer ts.Close()
+	s := &Service{Client: searx.New(ts.URL, time.Second), DefaultLanguage: "es", SearchCache: cache.New(time.Minute, 16)}
+	for i := 0; i < 2; i++ {
+		if _, err := s.Search(context.Background(), Query{Query: "1 usd en ars"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(f.calls()); n != 1 {
+		t.Fatalf("pedidos a SearXNG = %d, quiero 1", n)
 	}
 }

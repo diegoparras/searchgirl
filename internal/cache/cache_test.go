@@ -84,3 +84,22 @@ func TestDisabled(t *testing.T) {
 		t.Fatalf("ttl=0 must disable caching: cached=%v calls=%d", cached, calls)
 	}
 }
+
+// Lo que skip descarta se devuelve pero no se guarda: el siguiente pedido
+// vuelve a llamar a fn.
+func TestDoUnlessNoGuardaLoDescartado(t *testing.T) {
+	c := New(time.Minute, 10)
+	calls := 0
+	fn := func() (any, error) { calls++; return "", nil }
+	vacio := func(v any) bool { return v == "" }
+
+	for i := 0; i < 2; i++ {
+		v, cached, err := c.DoUnless("k", fn, vacio)
+		if err != nil || v != "" || cached {
+			t.Fatalf("pedido %d: v=%q cached=%v err=%v", i+1, v, cached, err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d, quiero 2: lo descartado no se guarda", calls)
+	}
+}
