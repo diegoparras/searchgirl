@@ -50,6 +50,10 @@ type Service struct {
 	// Así un buscador chino no mete ruido en una búsqueda en castellano.
 	LanguageEngines map[string][]string
 
+	// Familias dice qué motores comparten índice (motor → familia), para que
+	// con orden=familias cada índice cuente un solo voto.
+	Familias map[string]string
+
 	// Log recibe una línea por cada búsqueda que llega a SearXNG (no las que
 	// salen de la caché): quién buscó, si fue con motores privados, qué
 	// motores trajeron resultados y cuáles fallaron. Nunca la consulta en sí.
@@ -78,6 +82,7 @@ type Service struct {
 //	SEARCHGIRL_SIN_IDIOMA        motores que se consultan sin idioma (default duckduckgo; "-" = ninguno)
 //	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
 //	SEARCHGIRL_MOTORES_IDIOMA    motores que sólo entran con búsquedas en su idioma ("zh:baidu,sogou;ru:yandex"; "-" = ninguno)
+//	SEARCHGIRL_FAMILIAS          motores que comparten índice ("bing:bing,duckduckgo,yahoo;..."; "-" = cada motor solo)
 //	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)
 //	SEARCHGIRL_RITMO_ESPERA_MAX  lo más que un pedido espera turno antes de rechazarse (default 60s)
 func FromEnv() *Service {
@@ -125,6 +130,7 @@ func FromEnv() *Service {
 		NoLanguageEngines: ParseEngineList(os.Getenv("SEARCHGIRL_SIN_IDIOMA"), "duckduckgo"),
 		PrivateEngines:    ParseEngineList(os.Getenv("SEARCHGIRL_MOTORES_PRIVADOS"), "braveapi"),
 		LanguageEngines:   ParseLanguageEngines(os.Getenv("SEARCHGIRL_MOTORES_IDIOMA"), DefaultLanguageEngines),
+		Familias:          ParseFamilias(os.Getenv("SEARCHGIRL_FAMILIAS"), DefaultFamilias),
 		Ritmo: &Ritmo{
 			Intervalo: envDuration("SEARCHGIRL_RITMO", 3*time.Second),
 			EsperaMax: envDuration("SEARCHGIRL_RITMO_ESPERA_MAX", time.Minute),
