@@ -71,13 +71,13 @@ mide contra un banco de prueba y se queda sólo si mejora.
 ### 1. Banco de prueba y guardado mínimo (este diseño lo detalla)
 
 **Banco de prueba.**
-- Archivo `eval/banco.yaml` con unas 40 búsquedas: para llegar a un sitio, datos
+- Archivo `eval/banco.json` con unas 40 búsquedas: para llegar a un sitio, datos
   concretos, Argentina local, productos y reventa (estilo Custodia), técnicas,
   noticias, en inglés, y algunas cuya respuesta sólo existe en chino o ruso.
 - Cada búsqueda lleva la categoría y la lista de **dominios o prefijos de URL
   aceptables**. Así el juicio es fijo y repetible, sin modelo que juzgue. (Cambio
   respecto de lo conversado: el juez con modelo local queda para cuando haga falta.)
-- Comando `searchgirl eval -base URL -token-file ARCHIVO [-banco eval/banco.yaml]`:
+- Comando `searchgirl eval -base URL -token-file ARCHIVO [-banco eval/banco.json]`:
   corre el banco contra una Searchgirl por la API y escribe un reporte en
   `eval/resultados/AAAA-MM-DD-<etiqueta>.json` más un resumen en pantalla.
 - Medidas: % de búsquedas con un aceptable en el top 3 y en el top 10; promedio de
