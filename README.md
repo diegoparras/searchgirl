@@ -117,6 +117,7 @@ LLM_MODEL=qwen2.5:7b
 | `SEARCHGIRL_RITMO_ESPERA_MAX` | `60s` | Lo más que una búsqueda espera su turno; si la fila es más larga, la API responde 503 con `Retry-After` |
 | `SEARCHGIRL_DATABASE_URL` | — | Postgres para la memoria (`postgres://usuario:clave@host:5432/base?sslmode=disable`). Guarda búsquedas, resultados, motores y el día; nunca quién buscó. Vacío = sin memoria. Con la base caída Searchgirl busca igual |
 | `SEARCHGIRL_MEMORIA_DIAS` | `180` | La memoria olvida lo que nadie volvió a ver en estos días |
+| `SEARCHGIRL_MOTORES_PRIVADOS` | `braveapi` | Motores con token que nunca van a la memoria: como sólo los usa quien tiene el token, su nombre diría quién buscó. Se sacan de cada resultado y lo que sólo trajeron ellos no se guarda (la respuesta al cliente no cambia). Sumá acá cualquier otro motor privado |
 | `SEARCHGIRL_TRUSTED_PROXIES` | — | IPs/CIDRs del reverse proxy (coma-separados). Con esto el rate limit usa la IP real del cliente vía `X-Forwarded-For` |
 | `SEARCHGIRL_RATE_RPS` / `SEARCHGIRL_RATE_BURST` | `20` / `60` | Rate limit por IP en API, MCP y login (`RPS=0` lo desactiva) |
 | `AUTH_MODE` | vacío | `federado` activa OIDC con Lockatus |

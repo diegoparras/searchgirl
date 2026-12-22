@@ -11,6 +11,7 @@ package memoria
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -47,8 +48,12 @@ type Store struct {
 	cola chan registro
 
 	descartadas atomic.Int64
+	ultimoError atomic.Pointer[string]
 	reintento   time.Duration
-	ahora       func() time.Time
+	// limite es lo más que puede tardar cada operación con la base: una base
+	// que acepta la conexión y no contesta no traba al worker.
+	limite time.Duration
+	ahora  func() time.Time
 }
 
 // Abrir prepara la memoria sin conectarse todavía: con la base caída,
@@ -60,6 +65,7 @@ func Abrir(url string, dias int, log io.Writer) (*Store, error) {
 		return nil, fmt.Errorf("SEARCHGIRL_DATABASE_URL inválida")
 	}
 	cfg.MaxConns = 4
+	cfg.ConnConfig.ConnectTimeout = 10 * time.Second
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("memoria: %w", err)
@@ -76,6 +82,7 @@ func Abrir(url string, dias int, log io.Writer) (*Store, error) {
 		log:       log,
 		cola:      make(chan registro, capCola),
 		reintento: 30 * time.Second,
+		limite:    30 * time.Second,
 		ahora:     time.Now,
 	}, nil
 }
@@ -100,10 +107,30 @@ func (s *Store) hoy() time.Time {
 }
 
 // informarDescartes avisa en una línea cuántas búsquedas se descartaron desde
-// el último aviso. Sin descartes, no dice nada.
+// el último aviso (cola llena o error al escribir), con el último error si lo
+// hubo. Sin descartes, no dice nada.
 func (s *Store) informarDescartes() {
-	if n := s.descartadas.Swap(0); n > 0 {
-		fmt.Fprintf(s.log, "searchgirl: memoria: descarté %d búsquedas (cola llena o base caída)\n", n)
+	n := s.descartadas.Swap(0)
+	e := s.ultimoError.Swap(nil)
+	if n == 0 {
+		return
+	}
+	if e != nil {
+		fmt.Fprintf(s.log, "searchgirl: memoria: descarté %d búsquedas (cola llena o base caída); último error: %s\n", n, *e)
+		return
+	}
+	fmt.Fprintf(s.log, "searchgirl: memoria: descarté %d búsquedas (cola llena o base caída)\n", n)
+}
+
+// escribirDeCola escribe un registro con tiempo máximo. Si falla, cuenta como
+// descarte: el aviso sale una vez por minuto, no una línea por búsqueda.
+func (s *Store) escribirDeCola(ctx context.Context, r registro) {
+	ctx, cancel := context.WithTimeout(ctx, s.limite)
+	defer cancel()
+	if err := s.Escribir(ctx, r.consulta, r.categoria, r.idioma, r.pagina, r.resultados, r.dia); err != nil {
+		s.descartadas.Add(1)
+		msg := err.Error()
+		s.ultimoError.Store(&msg)
 	}
 }
 
@@ -114,7 +141,9 @@ func (s *Store) Run(ctx context.Context) {
 	aviso := time.NewTicker(time.Minute)
 	defer aviso.Stop()
 	for {
-		err := s.Migrar(ctx)
+		mctx, cancel := context.WithTimeout(ctx, s.limite)
+		err := s.Migrar(mctx)
+		cancel()
 		if err == nil {
 			break
 		}
@@ -136,9 +165,7 @@ func (s *Store) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case r := <-s.cola:
-			if err := s.Escribir(ctx, r.consulta, r.categoria, r.idioma, r.pagina, r.resultados, r.dia); err != nil {
-				fmt.Fprintf(s.log, "searchgirl: memoria: no pude guardar: %v\n", err)
-			}
+			s.escribirDeCola(ctx, r)
 		case <-aviso.C:
 			s.informarDescartes()
 		case <-olvido.C:
@@ -148,6 +175,8 @@ func (s *Store) Run(ctx context.Context) {
 }
 
 func (s *Store) purgar(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 5*s.limite)
+	defer cancel()
 	if _, err := s.Purgar(ctx, s.hoy()); err != nil {
 		fmt.Fprintf(s.log, "searchgirl: memoria: no pude olvidar lo viejo: %v\n", err)
 	}
@@ -198,12 +227,19 @@ func (s *Store) Migrar(ctx context.Context) error {
 // la misma búsqueda el mismo día actualiza puesto y motores sin sumar filas.
 func (s *Store) Escribir(ctx context.Context, consulta, categoria, idioma string, pagina int, resultados []searx.Result, dia time.Time) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Primero se busca y sólo se inserta si falta: un INSERT ... ON CONFLICT
+		// gasta un número de la secuencia aunque no inserte, y los huecos
+		// dirían cuántas veces se buscó algo. Hay un solo escritor (el worker).
 		var id int64
+		c := NormalizarConsulta(consulta)
 		err := tx.QueryRow(ctx, `
-			INSERT INTO busquedas (consulta, categoria, idioma, pagina) VALUES ($1, $2, $3, $4)
-			ON CONFLICT (consulta, categoria, idioma, pagina) DO UPDATE SET consulta = EXCLUDED.consulta
-			RETURNING id`,
-			NormalizarConsulta(consulta), categoria, idioma, pagina).Scan(&id)
+			SELECT id FROM busquedas WHERE consulta = $1 AND categoria = $2 AND idioma = $3 AND pagina = $4`,
+			c, categoria, idioma, pagina).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = tx.QueryRow(ctx, `
+				INSERT INTO busquedas (consulta, categoria, idioma, pagina) VALUES ($1, $2, $3, $4)
+				RETURNING id`, c, categoria, idioma, pagina).Scan(&id)
+		}
 		if err != nil {
 			return err
 		}

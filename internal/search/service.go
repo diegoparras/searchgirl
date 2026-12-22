@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -38,6 +39,12 @@ type Service struct {
 	// quién buscó: la interfaz no recibe el cliente. nil = sin memoria.
 	Memoria Memoria
 
+	// PrivateEngines son los motores con token (p. ej. braveapi): sólo los
+	// consulta quien tiene el token, así que su nombre en la memoria diría
+	// quién buscó. Nunca se guardan: se sacan de cada resultado y lo que sólo
+	// trajeron ellos no va a la memoria. La respuesta al cliente no cambia.
+	PrivateEngines []string
+
 	// Log recibe una línea por cada búsqueda que llega a SearXNG (no las que
 	// salen de la caché): quién buscó, si fue con motores privados, qué
 	// motores trajeron resultados y cuáles fallaron. Nunca la consulta en sí.
@@ -64,6 +71,7 @@ type Service struct {
 //	SEARCHGIRL_SAFESEARCH        default safesearch 0|1|2 (default 0)
 //	SEARCHGIRL_SEARXNG_TOKENS    motores privados por cliente: nombre:token,...
 //	SEARCHGIRL_SIN_IDIOMA        motores que se consultan sin idioma (default duckduckgo; "-" = ninguno)
+//	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
 //	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)
 //	SEARCHGIRL_RITMO_ESPERA_MAX  lo más que un pedido espera turno antes de rechazarse (default 60s)
 func FromEnv() *Service {
@@ -109,6 +117,7 @@ func FromEnv() *Service {
 		Log:             os.Stderr,
 
 		NoLanguageEngines: ParseEngineList(os.Getenv("SEARCHGIRL_SIN_IDIOMA"), "duckduckgo"),
+		PrivateEngines:    ParseEngineList(os.Getenv("SEARCHGIRL_MOTORES_PRIVADOS"), "braveapi"),
 		Ritmo: &Ritmo{
 			Intervalo: envDuration("SEARCHGIRL_RITMO", 3*time.Second),
 			EsperaMax: envDuration("SEARCHGIRL_RITMO_ESPERA_MAX", time.Minute),
@@ -221,8 +230,10 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		}
 		resp, err := s.searchSplit(ctx, params)
 		s.logSearch(caller, params, resp, espera, err)
-		if err == nil && s.Memoria != nil && !q.NoGuardar && resp != nil && len(resp.Results) > 0 {
-			s.Memoria.Guardar(params.Query, params.Category, params.Language, params.Page, resp.Results)
+		if err == nil && s.Memoria != nil && !q.NoGuardar && resp != nil {
+			if rs := sinPrivados(resp.Results, s.PrivateEngines); len(rs) > 0 {
+				s.Memoria.Guardar(params.Query, params.Category, params.Language, params.Page, rs)
+			}
 		}
 		return resp, err
 	})
@@ -397,3 +408,24 @@ func (s *Service) Engines(ctx context.Context) (map[string][]searx.EngineInfo, e
 func (s *Service) Categories() []string { return searx.Categories }
 
 func (s *Service) Healthy(ctx context.Context) bool { return s.Client.Healthy(ctx) }
+
+// sinPrivados devuelve copias de los resultados sin los motores privados, y
+// sin los resultados que sólo trajo un motor privado. No toca la respuesta
+// original (la comparte la caché).
+func sinPrivados(rs []searx.Result, privados []string) []searx.Result {
+	out := make([]searx.Result, 0, len(rs))
+	for _, r := range rs {
+		var motores []string
+		for _, e := range r.Engines {
+			if !slices.Contains(privados, e) {
+				motores = append(motores, e)
+			}
+		}
+		if len(r.Engines) > 0 && len(motores) == 0 {
+			continue
+		}
+		r.Engines = motores
+		out = append(out, r)
+	}
+	return out
+}

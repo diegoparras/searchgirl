@@ -15,10 +15,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); vers
   Postgres está lento o caído, Searchgirl busca igual, lo que no entra en la cola se descarta y
   el log lo dice; cuando la base vuelve, empieza a guardar sola. Es el primer paso para que
   Searchgirl no dependa de ningún buscador: lo que Google trae hoy queda aunque mañana deje de
-  responder.
+  responder. Los motores privados (con token, como `braveapi`) nunca van a la memoria, porque
+  sólo los usa quien tiene el token y su nombre diría quién buscó: se sacan de cada resultado y
+  lo que sólo trajeron ellos no se guarda (`SEARCHGIRL_MOTORES_PRIVADOS`).
 - **No guardar una búsqueda.** Un cliente puede pedir que una búsqueda no quede en la memoria:
   `memoria=no` en la API o `no_guardar` en la herramienta MCP. La marca no dice quién buscó.
-- **Banco de prueba.** `searchgirl eval` corre 43 búsquedas fijas (`eval/banco.json`) contra la
+- **Banco de prueba.** `searchgirl eval` corre 44 búsquedas fijas (`eval/banco.json`) contra la
   API de una Searchgirl y mide en qué puesto aparece la respuesta correcta: cuántas quedan en el
   top 3 y en el top 10, el promedio de 1/puesto y cuánto aporta cada motor. Escribe un reporte
   con fecha en `eval/resultados/`. Sirve para saber si un cambio de motores mejora o empeora.

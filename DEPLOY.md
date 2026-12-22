@@ -247,11 +247,11 @@ Un cliente puede pedir que una búsqueda no quede guardada: `memoria=no` en la A
 
 ### Banco de prueba
 
-`searchgirl eval` mide la calidad: corre 43 búsquedas fijas contra la API y dice en qué puesto
+`searchgirl eval` mide la calidad: corre 44 búsquedas fijas contra la API y dice en qué puesto
 aparece la respuesta correcta. Se corre desde cualquier máquina con el binario y un token de la
 API (ver `eval/README.md`). Para medir también Brave, el token tiene que figurar en
 `SEARCHGIRL_SEARXNG_TOKENS` (por ejemplo `banco-brave:EL_TOKEN_INTERNO`); cada corrida gasta
-unas 43 consultas.
+unas 44 consultas.
 
 ---
 

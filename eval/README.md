@@ -1,6 +1,6 @@
 # Banco de prueba
 
-`banco.json` son 43 búsquedas fijas. Cada una dice qué sitios son una respuesta
+`banco.json` son 44 búsquedas fijas. Cada una dice qué sitios son una respuesta
 aceptable (un dominio vale también para sus subdominios; con `/` es un prefijo
 de dirección). La medida es **en qué puesto aparece el primer aceptable**: una
 búsqueda es buena cuando lo que se busca está en los primeros resultados.
@@ -20,7 +20,7 @@ veces falló. El token nunca se imprime ni se guarda.
 
 - `banco`: sin motores privados. Es el de todos los días y no cuesta nada.
 - `banco-brave`: con Brave (figura en `SEARCHGIRL_SEARXNG_TOKENS`). Cada corrida
-  gasta unas 43 consultas de Brave (unos 20 centavos de dólar): se usa sólo en
+  gasta unas 44 consultas de Brave (unos 20 centavos de dólar): se usa sólo en
   las mediciones que cierran una etapa.
 
 ## Cuidados

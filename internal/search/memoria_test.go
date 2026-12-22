@@ -127,3 +127,43 @@ func TestMemoriaRespetaNoGuardar(t *testing.T) {
 		t.Fatalf("llamadas = %d, quiero 0", m.total())
 	}
 }
+
+// Los motores privados sólo los usa quien tiene su token: si su nombre quedara
+// en la memoria, diría quién buscó. Se borran de cada resultado, los
+// resultados que sólo trajo un motor privado no se guardan, y lo que queda es
+// lo mismo que habría visto un cliente sin token.
+func TestMemoriaNoGuardaMotoresPrivados(t *testing.T) {
+	s, m := servicioConMemoria(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"query":"x","results":[
+			{"url":"https://solo-brave.com","engines":["braveapi"]},
+			{"url":"https://mixto.com","engines":["braveapi","bing"]},
+			{"url":"https://publico.com","engines":["mojeek"]}]}`))
+	})
+	s.EngineTokens = map[string][]string{"secretaria": {"tok"}}
+	s.PrivateEngines = []string{"braveapi"}
+	var vistos []searx.Result
+	s.Memoria = memoriaFunc(func(r []searx.Result) { vistos = r })
+	if _, err := s.Search(WithCaller(context.Background(), "secretaria"), Query{Query: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(vistos) != 2 || vistos[0].URL != "https://mixto.com" || vistos[1].URL != "https://publico.com" {
+		t.Fatalf("guardados = %+v", vistos)
+	}
+	for _, r := range vistos {
+		for _, e := range r.Engines {
+			if e == "braveapi" {
+				t.Fatalf("quedó un motor privado: %+v", r)
+			}
+		}
+	}
+	// La respuesta al cliente no cambia: sigue viendo lo de Brave.
+	resp, _ := s.Search(WithCaller(context.Background(), "secretaria"), Query{Query: "x"})
+	if len(resp.Results) != 3 || len(resp.Results[1].Engines) != 2 {
+		t.Fatalf("la respuesta al cliente cambió: %+v", resp.Results)
+	}
+	_ = m
+}
+
+type memoriaFunc func([]searx.Result)
+
+func (f memoriaFunc) Guardar(_, _, _ string, _ int, r []searx.Result) { f(r) }

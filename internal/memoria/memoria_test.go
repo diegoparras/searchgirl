@@ -303,3 +303,87 @@ func (b *syncBuffer) String() string {
 	defer b.mu.Unlock()
 	return b.b.String()
 }
+
+// Si la base se cae después de arrancar, cada búsqueda que no se pudo guardar
+// cuenta como descartada y el aviso sigue siendo una sola línea por minuto
+// (con el último error), no una por búsqueda.
+func TestErroresDeEscrituraCuentanComoDescartes(t *testing.T) {
+	var log bytes.Buffer
+	s, err := Abrir(baseDePrueba(t), 180, &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+	if err := s.Migrar(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, "DROP TABLE apariciones"); err != nil {
+		t.Fatal(err)
+	}
+	r := registro{"q", "general", "es", 1, dos, dia("2026-12-22")}
+	for range 5 {
+		s.escribirDeCola(ctx, r)
+	}
+	if log.Len() != 0 {
+		t.Fatalf("escribió al log antes del aviso: %q", log.String())
+	}
+	s.informarDescartes()
+	lineas := strings.Split(strings.TrimSpace(log.String()), "\n")
+	if len(lineas) != 1 || !strings.Contains(lineas[0], "descarté 5") || !strings.Contains(lineas[0], "apariciones") {
+		t.Fatalf("log = %q", log.String())
+	}
+}
+
+// Una base que acepta la conexión y no contesta nunca no puede trabar al
+// worker: cada operación tiene un tiempo máximo.
+func TestBaseQueNoContestaNoTrabaAlWorker(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer c.Close() // acepta y se queda callada
+		}
+	}()
+	var log bytes.Buffer
+	s, err := Abrir("postgres://x:y@"+ln.Addr().String()+"/z?sslmode=disable", 180, &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.limite = 200 * time.Millisecond
+	inicio := time.Now()
+	s.escribirDeCola(context.Background(), registro{"q", "general", "es", 1, dos, dia("2026-12-22")})
+	if d := time.Since(inicio); d > 3*time.Second {
+		t.Fatalf("escribir tardó %v con límite de 200ms", d)
+	}
+	if s.descartadas.Load() != 1 {
+		t.Fatalf("descartadas = %d, quiero 1", s.descartadas.Load())
+	}
+}
+
+// El id de una búsqueda no puede contar cuántas veces se buscó: repetir una
+// búsqueda no gasta números, así entre dos búsquedas nuevas no hay huecos.
+func TestIDsSinHuecosPorRepeticiones(t *testing.T) {
+	s := abrirMigrada(t)
+	ctx := context.Background()
+	for range 3 {
+		_ = s.Escribir(ctx, "a", "general", "es", 1, dos[:1], dia("2026-12-22"))
+	}
+	if err := s.Escribir(ctx, "b", "general", "es", 1, dos[:1], dia("2026-12-22")); err != nil {
+		t.Fatal(err)
+	}
+	var a, b int64
+	_ = s.pool.QueryRow(ctx, "SELECT id FROM busquedas WHERE consulta = 'a'").Scan(&a)
+	_ = s.pool.QueryRow(ctx, "SELECT id FROM busquedas WHERE consulta = 'b'").Scan(&b)
+	if b-a != 1 {
+		t.Fatalf("id a=%d b=%d: las repeticiones de 'a' dejaron huecos", a, b)
+	}
+}
