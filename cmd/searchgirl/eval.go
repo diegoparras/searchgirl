@@ -25,9 +25,13 @@ type reporte struct {
 	Etiqueta string               `json:"etiqueta"`
 	BaseHost string               `json:"base_host"`
 	Version  string               `json:"version"`
+	Pausa    string               `json:"pausa"`
 	Resumen  eval.Resumen         `json:"resumen"`
 	Casos    []eval.ResultadoCaso `json:"casos"`
 }
+
+// dormir es la espera entre búsquedas; los tests la reemplazan.
+var dormir = time.Sleep
 
 // runEval corre el banco de prueba contra la API de una Searchgirl.
 func runEval(args []string, stdout, stderr io.Writer) int {
@@ -38,12 +42,13 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	bancoPath := fs.String("banco", "eval/banco.json", "banco de búsquedas")
 	etiqueta := fs.String("etiqueta", "medicion", "nombre de esta corrida, va en el archivo del reporte")
 	salida := fs.String("salida", "eval/resultados", "carpeta donde se escribe el reporte")
+	pausa := fs.Duration("pausa", 20*time.Second, "espera entre una búsqueda y la siguiente: una ráfaga hace que Google y Bing bloqueen la salida (0 = sin pausa)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	bu, err := url.Parse(*base)
 	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" {
-		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados]")
+		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s]")
 		return 2
 	}
 	tok, err := os.ReadFile(*tokenFile)
@@ -62,7 +67,10 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	ctx := context.Background()
 	respuestas := map[string]*searx.Response{}
 	var rs []eval.ResultadoCaso
-	for _, c := range casos {
+	for i, c := range casos {
+		if i > 0 && *pausa > 0 {
+			dormir(*pausa)
+		}
 		resp, err := eval.Buscar(ctx, hc, *base, token, c)
 		var r eval.ResultadoCaso
 		if err != nil {
@@ -108,6 +116,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		Etiqueta: *etiqueta,
 		BaseHost: bu.Host,
 		Version:  version,
+		Pausa:    pausa.String(),
 		Resumen:  res,
 		Casos:    rs,
 	}

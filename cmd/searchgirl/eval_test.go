@@ -9,9 +9,70 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
+// sinPausa reemplaza la espera entre búsquedas por una que sólo anota.
+func sinPausa(t *testing.T) *[]time.Duration {
+	t.Helper()
+	var esperas []time.Duration
+	antes := dormir
+	dormir = func(d time.Duration) { esperas = append(esperas, d) }
+	t.Cleanup(func() { dormir = antes })
+	return &esperas
+}
+
+// servidorBanco responde cualquier búsqueda con un resultado y cuenta cuántas
+// llegaron.
+func servidorBanco(t *testing.T, n *int) (url, banco, tok string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		*n++
+		_, _ = w.Write([]byte(`{"results":[{"url":"https://x.com"}]}`))
+	}))
+	t.Cleanup(srv.Close)
+	dir := t.TempDir()
+	banco = filepath.Join(dir, "banco.json")
+	_ = os.WriteFile(banco, []byte(`{"casos":[
+		{"id":"a","tipo":"dato","consulta":"a","aceptables":["x.com"]},
+		{"id":"b","tipo":"dato","consulta":"b","aceptables":["x.com"]},
+		{"id":"c","tipo":"dato","consulta":"c","aceptables":["x.com"]}]}`), 0o600)
+	tok = filepath.Join(dir, "token")
+	_ = os.WriteFile(tok, []byte("t"), 0o600)
+	return srv.URL, banco, tok
+}
+
+// Una ráfaga de búsquedas seguidas hace que Google y Bing bloqueen la salida:
+// el banco espera entre una búsqueda y la siguiente (por defecto 20 s), y no
+// después de la última. La pausa queda en el reporte.
+func TestRunEvalPausaEntreBusquedas(t *testing.T) {
+	esperas := sinPausa(t)
+	var n int
+	base, banco, tok := servidorBanco(t, &n)
+	salida := t.TempDir()
+	var out, errb bytes.Buffer
+	if code := runEval([]string{"-base", base, "-token-file", tok, "-banco", banco, "-salida", salida}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if n != 3 || len(*esperas) != 2 || (*esperas)[0] != 20*time.Second {
+		t.Fatalf("búsquedas=%d esperas=%v, quiero 3 y [20s 20s]", n, *esperas)
+	}
+	files, _ := filepath.Glob(filepath.Join(salida, "*.json"))
+	raw, _ := os.ReadFile(files[0])
+	if !strings.Contains(string(raw), `"pausa": "20s"`) {
+		t.Fatalf("el reporte no dice la pausa:\n%s", raw)
+	}
+	*esperas = nil
+	if code := runEval([]string{"-base", base, "-token-file", tok, "-banco", banco, "-salida", salida, "-pausa", "0"}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if len(*esperas) != 0 {
+		t.Fatalf("con -pausa 0 esperó %v", *esperas)
+	}
+}
+
 func TestRunEvalEscribeReporte(t *testing.T) {
+	sinPausa(t)
 	const token = "token-super-secreto"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+token {

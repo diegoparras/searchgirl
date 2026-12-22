@@ -25,6 +25,11 @@ veces falló. El token nunca se imprime ni se guarda.
 
 ## Cuidados
 
+- Entre una búsqueda y la siguiente el banco espera 20 segundos (`-pausa`), y
+  una corrida tarda unos 15 minutos. Sin pausa, 44 búsquedas seguidas desde la
+  misma salida hacen que Google y Bing la bloqueen: pasó en la primera medición
+  (2026-12-22), y el bloqueo afecta también a los demás clientes. No bajarla.
+
 - La caché de Searchgirl vive en memoria y se borra en cada deploy. Dos
   corridas seguidas sin deploy en el medio miden la caché, no los motores.
 - Los casos `mundo` tienen la respuesta en sitios chinos, rusos o coreanos:
