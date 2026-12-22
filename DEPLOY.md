@@ -268,20 +268,19 @@ Por ejemplo, para agregar un motor chino nuevo:
 
 ### Prender los motores nuevos
 
-`searxng/motores-nuevos.yml` tiene los motores que pasaron la prueba del 2026-12-22, cada uno
-por la salida que anduvo: t-online y Mwmbl en General, y 360 (chino), Yandex (ruso), Naver
-(coreano) y Seznam (checo), todos directo. Quark (chino) va de repuesto y sólo por WARP. El
-`searxng/settings.yml` del repo ya trae los seis directos; Quark no, porque necesita la red `warp`.
+`searxng/motores-nuevos.yml` tiene los motores que pasaron la prueba del 2026-12-22: Mwmbl en
+General, y 360 (chino), Yandex (ruso), Naver (coreano) y Seznam (checo), todos directo. El
+`searxng/settings.yml` del repo ya los trae. t-online y Quark pasaron la prueba pero en
+producción no anduvieron, y quedaron afuera (el porqué está en el bloque).
 
 1. **Servicio `searxng`**, File Mount del `settings.yml`: borrá el bloque de prueba si está
    (desde `- name: startpage` hasta `- name: yep warp` y sus líneas). Pegá el de
-   `searxng/motores-nuevos.yml` (desde `- name: tonline` hasta el final) al final de la lista
-   `engines:`, con la misma sangría. Sin la red `warp` en `outgoing.networks`, sacá el último
-   (`quark warp`). **Deploy** de `searxng`.
+   `searxng/motores-nuevos.yml` (desde `- name: mwmbl` hasta el final) al final de la lista
+   `engines:`, con la misma sangría. **Deploy** de `searxng`.
 2. **Reiniciar `searchgirl`**: guarda la lista de motores de SearXNG por una hora, y hasta
    entonces no ve los nuevos ni los apaga por idioma.
 3. **Verificar**: los registros de `searxng` no muestran errores nuevos, y en una búsqueda en
-   castellano ningún resultado viene de Yandex, Naver, Seznam, 360 ni Quark.
+   castellano ningún resultado viene de Yandex, Naver, Seznam ni 360.
 
 ### Banco de prueba
 

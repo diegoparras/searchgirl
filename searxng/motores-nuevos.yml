@@ -4,12 +4,10 @@
 #
 # Cómo se usa: en el settings.yml del servidor (File Mount del servicio searxng
 # en EasyPanel), BORRAR el bloque de prueba (searxng/prueba-motores.yml) si
-# está, y pegar desde "- name: tonline" hasta el final AL FINAL de la lista
+# está, y pegar desde "- name: mwmbl" hasta el final AL FINAL de la lista
 # "engines:", con la misma sangría que los demás motores. Deploy de searxng.
 #
-# Generales (entran en todas las búsquedas):
-#   - tonline: contestó 21 de 34 casos y en los 21 trajo la respuesta entre los
-#     3 primeros. Directo y por WARP dan lo mismo: va directo.
+# General (entra en todas las búsquedas):
 #   - mwmbl: índice propio, chico. Contestó 27 de 34 y acertó en 17. Por WARP
 #     no contesta: va directo.
 # De otro idioma (Searchgirl los apaga en las búsquedas que no son en su
@@ -18,17 +16,18 @@
 #   - yandex (ruso): 3 de 3, directo y por WARP.
 #   - naver (coreano): 2 de 3, directo y por WARP.
 #   - seznam (checo): 3 de 3, directo y por WARP.
-#   - quark warp (chino): sólo anda por WARP, y flojo (contestó 2 de 3, acertó
-#     1). Va de repuesto. Necesita la red "warp" en outgoing.networks
-#     (proxies: socks5h://escriba_warp:1080); sin esa red, se saca.
 #
 # Quedan apagados: baidu, sogou, startpage, yacy, yep y gmx (no contestaron
 # nada por ninguna salida), y brave sin API y wiby (contestaron algunas veces
 # pero nunca con la respuesta correcta).
+#
+# Probados en producción y sacados el mismo día:
+#   - tonline: en la prueba contestó los primeros 21 casos y después devolvió
+#     403 por las dos salidas; prendido en General, dio 403 desde la primera
+#     búsqueda. Bloquea cuando se le hacen muchas búsquedas seguidas.
+#   - quark: sólo contestaba por WARP, y en producción SearXNG falla al leer
+#     la respuesta (AttributeError en quark.py).
 
-  - name: tonline
-    inactive: false
-    disabled: false
   - name: mwmbl
     disabled: false
   - name: 360search
@@ -38,11 +37,4 @@
   - name: naver
     disabled: false
   - name: seznam
-    disabled: false
-  - name: quark warp
-    engine: quark
-    quark_category: general
-    categories: [general]
-    shortcut: xwqk
-    network: warp
     disabled: false

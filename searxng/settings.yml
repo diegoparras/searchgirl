@@ -91,10 +91,11 @@ outgoing:
 # una sola búsqueda no alcanza para sumarlos.
 #
 # Tercera ronda (2026-12-22, SearXNG 2026.12.22, con el banco: 34 casos los
-# generales y 3 por idioma): quedan prendidos tonline, mwmbl, 360search,
-# yandex, naver y seznam, que salen directo (ver searxng/motores-nuevos.yml).
-# Siguen afuera baidu, sogou, startpage, yacy, yep y gmx (no contestaron), y
-# brave sin API y wiby (nunca trajeron la respuesta correcta).
+# generales y 3 por idioma): quedan prendidos mwmbl, 360search, yandex, naver
+# y seznam, que salen directo (ver searxng/motores-nuevos.yml). Siguen afuera
+# baidu, sogou, startpage, yacy, yep y gmx (no contestaron), brave sin API y
+# wiby (nunca trajeron la respuesta correcta), tonline (403 después de unas
+# pocas búsquedas) y quark (SearXNG falla al leer su respuesta).
 #
 # Con API key (pago por consulta, no bloquean IPs) existen braveapi, kagi,
 # exaapi, marginalia y yandex_api: se agregan con su engine y su api_key.
@@ -149,9 +150,6 @@ engines:
   # Motores nuevos de la etapa 2. Los de otro idioma (360search chino, yandex
   # ruso, naver coreano, seznam checo) Searchgirl los apaga en las búsquedas
   # que no son en su idioma (SEARCHGIRL_MOTORES_IDIOMA).
-  - name: tonline
-    inactive: false
-    disabled: false
   - name: mwmbl
     disabled: false
   - name: 360search
