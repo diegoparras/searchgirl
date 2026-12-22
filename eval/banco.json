@@ -66,6 +66,20 @@
 
     {"id": "cs-seznam-zpravy", "tipo": "checo", "consulta": "Seznam Zprávy", "idioma": "cs", "aceptables": ["seznamzpravy.cz", "seznam.cz"]},
     {"id": "cs-wiki-praha", "tipo": "checo", "consulta": "Praha Wikipedie", "idioma": "cs", "aceptables": ["cs.wikipedia.org"]},
-    {"id": "cs-sreality", "tipo": "checo", "consulta": "byty k pronájmu Praha Sreality", "idioma": "cs", "aceptables": ["sreality.cz"]}
+    {"id": "cs-sreality", "tipo": "checo", "consulta": "byty k pronájmu Praha Sreality", "idioma": "cs", "aceptables": ["sreality.cz"]},
+    {"id": "ent-biblioteca-nacional", "tipo": "enterrado", "consulta": "Biblioteca Nacional Mariano Moreno horarios", "aceptables": ["bn.gob.ar"]},
+    {"id": "ent-git-rebase-onto", "tipo": "enterrado", "consulta": "git rebase --onto explicación", "aceptables": ["git-scm.com"]},
+    {"id": "ent-nginx-proxy-pass", "tipo": "enterrado", "consulta": "nginx proxy_pass barra final", "aceptables": ["nginx.org"]},
+    {"id": "ent-docker-healthcheck", "tipo": "enterrado", "consulta": "docker compose healthcheck interval", "aceptables": ["docs.docker.com"]},
+    {"id": "ent-perito-moreno", "tipo": "enterrado", "consulta": "glaciar Perito Moreno cómo llegar", "aceptables": ["parquesnacionales.gob.ar", "argentina.gob.ar", "glaciarperitomoreno.com"]},
+    {"id": "ent-docker-socket", "tipo": "enterrado", "consulta": "docker permission denied socket solución", "aceptables": ["docs.docker.com"]},
+    {"id": "ent-python-ordenar-dict", "tipo": "enterrado", "consulta": "python ordenar diccionario por valor", "aceptables": ["docs.python.org"]},
+    {"id": "ent-git-deshacer-commit", "tipo": "enterrado", "consulta": "git deshacer el último commit", "aceptables": ["git-scm.com"]},
+    {"id": "ent-jubilaciones-aumento", "tipo": "enterrado", "consulta": "aumento jubilaciones ANSES próximo mes", "aceptables": ["anses.gob.ar"]},
+    {"id": "ent-nafta-ypf", "tipo": "enterrado", "consulta": "precio nafta YPF hoy", "aceptables": ["ypf.com"]},
+    {"id": "ent-hot-sale", "tipo": "enterrado", "consulta": "Hot Sale fechas", "aceptables": ["hotsale.com.ar"]},
+    {"id": "ent-mp-comisiones", "tipo": "enterrado", "consulta": "Mercado Pago comisiones por venta", "aceptables": ["mercadopago.com.ar"]},
+    {"id": "ent-resultados-elecciones", "tipo": "enterrado", "consulta": "resultados oficiales elecciones legislativas 2025", "aceptables": ["resultados.gob.ar", "argentina.gob.ar", "electoral.gob.ar"]},
+    {"id": "ent-ecobici", "tipo": "enterrado", "consulta": "Ecobici cómo usarla", "aceptables": ["buenosaires.gob.ar"]}
   ]
 }

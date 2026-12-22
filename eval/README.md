@@ -1,6 +1,6 @@
 # Banco de prueba
 
-`banco.json` son 56 búsquedas fijas. Cada una dice qué sitios son una respuesta
+`banco.json` son 70 búsquedas fijas. Cada una dice qué sitios son una respuesta
 aceptable (un dominio vale también para sus subdominios; con `/` es un prefijo
 de dirección). La medida es **en qué puesto aparece el primer aceptable**: una
 búsqueda es buena cuando lo que se busca está en los primeros resultados.
@@ -34,6 +34,10 @@ Las búsquedas del banco nunca van a la memoria: van con `memoria=no`.
 
 ## Comparar órdenes
 
+Los casos de tipo `enterrado` son los que más dicen del orden: cuando se eligieron (22/12/2026,
+orden `searxng`), la respuesta estaba entre el puesto 4 y el 20. Ahí un mejor orden se nota;
+en el resto, la respuesta ya suele estar primera.
+
 ```
 searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -orden familias -etiqueta orden-familias
 ```
@@ -47,7 +51,7 @@ searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -orden fam
 
 - `banco`: sin motores privados. Es el de todos los días y no cuesta nada.
 - `banco-brave`: con Brave (figura en `SEARCHGIRL_SEARXNG_TOKENS`). Cada corrida
-  gasta unas 56 consultas de Brave (unos 28 centavos de dólar): se usa sólo en
+  gasta unas 70 consultas de Brave (unos 35 centavos de dólar): se usa sólo en
   las mediciones que cierran una etapa.
 
 ## Cuidados

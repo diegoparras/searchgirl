@@ -27,7 +27,7 @@ func TestBancoDelRepoEsValido(t *testing.T) {
 	for _, c := range casos {
 		porTipo[c.Tipo]++
 	}
-	for _, tipo := range []string{"sitio", "dato", "argentina", "producto", "tecnica", "noticias", "ingles", "mundo"} {
+	for _, tipo := range []string{"sitio", "dato", "argentina", "producto", "tecnica", "noticias", "ingles", "mundo", "enterrado"} {
 		if porTipo[tipo] < 3 {
 			t.Errorf("tipo %q: %d casos, quiero al menos 3", tipo, porTipo[tipo])
 		}

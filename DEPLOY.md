@@ -293,11 +293,11 @@ reordenamiento se paga.** Para cambiar qué motores comparten índice: `SEARCHGI
 
 ### Banco de prueba
 
-`searchgirl eval` mide la calidad: corre 56 búsquedas fijas contra la API y dice en qué puesto
+`searchgirl eval` mide la calidad: corre 70 búsquedas fijas contra la API y dice en qué puesto
 aparece la respuesta correcta. Se corre desde cualquier máquina con el binario y un token de la
 API (ver `eval/README.md`). Para medir también Brave, el token tiene que figurar en
 `SEARCHGIRL_SEARXNG_TOKENS` (por ejemplo `banco-brave:EL_TOKEN_INTERNO`); cada corrida gasta
-unas 56 consultas.
+unas 70 consultas.
 
 ---
 
