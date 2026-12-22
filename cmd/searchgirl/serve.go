@@ -52,6 +52,8 @@ func cmdServe(args []string) error {
 	// El proveedor LLM es runtime-switchable: el Store envuelve al provider
 	// activo (elegido desde la UI) y cae al de env cuando no hay nada guardado.
 	store := llm.NewStore(os.Getenv("SEARCHGIRL_CONFIG_DIR"), llm.FromEnv())
+	// orden=modelo usa el mismo modelo que la Respuesta IA.
+	svc.Modelo = store
 	ans := &answer.Engine{Search: svc, Reader: reader, Provider: store}
 	mcpOpts := mcpsrv.Options{Version: version, Reader: reader, Answer: ans}
 	srv := mcpsrv.New(svc, mcpOpts)

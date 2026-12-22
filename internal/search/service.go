@@ -54,6 +54,12 @@ type Service struct {
 	// con orden=familias cada índice cuente un solo voto.
 	Familias map[string]string
 
+	// Modelo reordena los primeros 20 con orden=modelo. nil = sin modelo:
+	// esas búsquedas quedan por familias y lo avisan.
+	Modelo Modelo
+	// OrdenTimeout es lo más que se espera al modelo (0 = sin límite).
+	OrdenTimeout time.Duration
+
 	// OrdenDefault es el orden de las búsquedas que no piden uno (la página,
 	// la Respuesta IA). Vacío = searxng.
 	OrdenDefault string
@@ -87,6 +93,7 @@ type Service struct {
 //	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
 //	SEARCHGIRL_MOTORES_IDIOMA    motores que sólo entran con búsquedas en su idioma ("zh:baidu,sogou;ru:yandex"; "-" = ninguno)
 //	SEARCHGIRL_FAMILIAS          motores que comparten índice ("bing:bing,duckduckgo,yahoo;..."; "-" = cada motor solo)
+//	SEARCHGIRL_ORDEN_TIMEOUT     lo más que se espera al modelo con orden=modelo (default 30s; 0 = sin límite)
 //	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)
 //	SEARCHGIRL_RITMO_ESPERA_MAX  lo más que un pedido espera turno antes de rechazarse (default 60s)
 func FromEnv() *Service {
@@ -135,6 +142,7 @@ func FromEnv() *Service {
 		PrivateEngines:    ParseEngineList(os.Getenv("SEARCHGIRL_MOTORES_PRIVADOS"), "braveapi"),
 		LanguageEngines:   ParseLanguageEngines(os.Getenv("SEARCHGIRL_MOTORES_IDIOMA"), DefaultLanguageEngines),
 		Familias:          ParseFamilias(os.Getenv("SEARCHGIRL_FAMILIAS"), DefaultFamilias),
+		OrdenTimeout:      envDuration("SEARCHGIRL_ORDEN_TIMEOUT", tiempoOrden),
 		Ritmo: &Ritmo{
 			Intervalo: envDuration("SEARCHGIRL_RITMO", 3*time.Second),
 			EsperaMax: envDuration("SEARCHGIRL_RITMO_ESPERA_MAX", time.Minute),
@@ -294,10 +302,10 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 			}
 		}
 		if err == nil && resp != nil {
-			s.ordenar(resp, orden)
+			s.ordenar(ctx, resp, orden, params.Query, params.Page)
 		}
 		return resp, err
-	}, vacia)
+	}, noGuardarEnCache)
 	if err != nil {
 		return nil, err
 	}
@@ -313,6 +321,16 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 func vacia(v any) bool {
 	r, ok := v.(*searx.Response)
 	return !ok || r == nil || (len(r.Results) == 0 && len(r.Answers) == 0 && len(r.Infoboxes) == 0)
+}
+
+// noGuardarEnCache: lo vacío y lo que no se pudo ordenar como se pidió (así
+// la próxima vez se reintenta).
+func noGuardarEnCache(v any) bool {
+	if vacia(v) {
+		return true
+	}
+	r, ok := v.(*searx.Response)
+	return ok && r.Meta.AvisoOrden != ""
 }
 
 // searchSplit hace la búsqueda en SearXNG. Si algún motor de

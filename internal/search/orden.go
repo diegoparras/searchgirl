@@ -1,9 +1,15 @@
 package search
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/diegoparras/searchgirl/internal/searx"
 )
@@ -96,13 +102,122 @@ func (s *Service) ordenDe(pedido string) (string, error) {
 	return "", fmt.Errorf("unknown orden %q (valid: %s)", pedido, strings.Join(Ordenes, ", "))
 }
 
-// ordenar aplica el orden a la respuesta y lo anota en Meta.Orden.
-func (s *Service) ordenar(resp *searx.Response, orden string) {
-	switch orden {
-	case "familias", "modelo":
-		resp.Results = porFamilias(resp.Results, s.Familias)
-		resp.Meta.Orden = "familias"
-	default:
+// ordenar aplica el orden a la respuesta y lo anota en Meta.Orden. Con
+// modelo, primero ordena por familias y después el modelo reordena los
+// primeros de la página 1; si no puede, queda por familias y lo dice en
+// Meta.AvisoOrden.
+func (s *Service) ordenar(ctx context.Context, resp *searx.Response, orden, consulta string, pagina int) {
+	if orden == "searxng" {
 		resp.Meta.Orden = "searxng"
+		return
 	}
+	resp.Results = porFamilias(resp.Results, s.Familias)
+	resp.Meta.Orden = "familias"
+	if orden != "modelo" || pagina > 1 || len(resp.Results) == 0 {
+		return
+	}
+	rs, aviso := s.porModelo(ctx, consulta, resp.Results)
+	if aviso != "" {
+		resp.Meta.AvisoOrden = aviso
+		return
+	}
+	resp.Results = rs
+	resp.Meta.Orden = "modelo"
 }
+
+// Modelo es lo que el orden necesita de un modelo de lenguaje; *llm.Store lo
+// cumple.
+type Modelo interface {
+	Available() bool
+	Complete(ctx context.Context, prompt string) (string, error)
+}
+
+// maxOrdenModelo es cuántos resultados ve el modelo.
+const maxOrdenModelo = 20
+
+// porModelo le pide al modelo el orden de los primeros 20. Devuelve un slice
+// nuevo (los que nombró el modelo, los que no nombró de esos 20 y el resto,
+// con los puestos renumerados) o rs tal cual y un aviso de por qué no.
+func (s *Service) porModelo(ctx context.Context, consulta string, rs []searx.Result) ([]searx.Result, string) {
+	if s.Modelo == nil || !s.Modelo.Available() {
+		return rs, "sin modelo configurado"
+	}
+	n := min(len(rs), maxOrdenModelo)
+	if s.OrdenTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, s.OrdenTimeout)
+		defer cancel()
+	}
+	txt, err := s.Modelo.Complete(ctx, promptOrden(consulta, rs[:n]))
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return rs, "el modelo tardó más de " + s.OrdenTimeout.String()
+		}
+		return rs, "el modelo falló"
+	}
+	elegidos := leerOrden(txt, n)
+	if len(elegidos) == 0 {
+		return rs, "respuesta del modelo ilegible"
+	}
+	out := make([]searx.Result, 0, len(rs))
+	usado := make([]bool, n)
+	for _, i := range elegidos {
+		out = append(out, rs[i-1])
+		usado[i-1] = true
+	}
+	for i := 0; i < n; i++ {
+		if !usado[i] {
+			out = append(out, rs[i])
+		}
+	}
+	out = append(out, rs[n:]...)
+	for i := range out {
+		out[i].Rank = i + 1
+	}
+	return out, ""
+}
+
+// promptOrden arma el pedido: la búsqueda y los resultados numerados desde 1.
+func promptOrden(consulta string, rs []searx.Result) string {
+	var b strings.Builder
+	b.WriteString("Ordená estos resultados de búsqueda del más útil al menos útil para la búsqueda.\n")
+	b.WriteString("Respondé sólo con los números separados por comas, sin otro texto.\n\n")
+	fmt.Fprintf(&b, "Búsqueda: %s\n\n", consulta)
+	for i, r := range rs {
+		fmt.Fprintf(&b, "%d. %s (%s)\n", i+1, r.Title, r.Domain)
+		if sn := recortar(r.Snippet, 200); sn != "" {
+			fmt.Fprintf(&b, "   %s\n", sn)
+		}
+	}
+	return b.String()
+}
+
+// recortar deja como mucho n runas.
+func recortar(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n]) + "…"
+}
+
+var numeros = regexp.MustCompile(`\d+`)
+
+// leerOrden saca de la respuesta los números entre 1 y n, en el orden en que
+// aparecen y sin repetir.
+func leerOrden(respuesta string, n int) []int {
+	var out []int
+	visto := map[int]bool{}
+	for _, m := range numeros.FindAllString(respuesta, -1) {
+		i, err := strconv.Atoi(m)
+		if err != nil || i < 1 || i > n || visto[i] {
+			continue
+		}
+		visto[i] = true
+		out = append(out, i)
+	}
+	return out
+}
+
+// tiempoOrden es el tiempo de fábrica para el modelo.
+const tiempoOrden = 30 * time.Second

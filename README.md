@@ -58,6 +58,19 @@ curl "http://localhost:8089/api/search?q=searxng&category=news&time_range=week"
 La respuesta es un shape **normalizado y estable** (dedup por URL, score, dominio, fechas
 ISO), independiente del JSON crudo de SearXNG.
 
+**Orden de los resultados** (`orden`, también en la herramienta `search` del MCP):
+
+- `searxng`: el puntaje de SearXNG, que suma un voto por cada motor que trajo el resultado.
+- `familias`: cuenta un voto por **índice**. DuckDuckGo y Yahoo muestran resultados de Bing,
+  así que un resultado de los tres vale uno, no tres (`SEARCHGIRL_FAMILIAS`).
+- `modelo`: además, el modelo configurado para la Respuesta IA reordena los primeros 20 de la
+  primera página. Es más lento: lo pide el cliente que puede esperar. Si no hay modelo, tarda
+  más de `SEARCHGIRL_ORDEN_TIMEOUT` o contesta algo ilegible, la respuesta sale ordenada por
+  familias y lo dice en `meta.aviso_orden`. `meta.orden` dice qué orden se aplicó. **Con Claude
+  configurado como modelo, cada reordenamiento se paga**; con Ollama es gratis.
+
+Sin `orden` rige el de fábrica (`searxng`). La página web no lo manda.
+
 ### 3. MCP (para Claude Code, Claude Desktop o cualquier cliente MCP)
 
 El servidor MCP corre en `http://localhost:8089/mcp` (transporte streamable HTTP). Tools:
@@ -114,6 +127,8 @@ LLM_MODEL=qwen2.5:7b
 | `SEARCHGIRL_SEARXNG_TOKENS` | — | Motores privados de SearXNG por cliente: `nombre:token,...`. `nombre` es el de un token Bearer (el de la variable de arriba o la etiqueta del panel Conexión) y `token`, uno de los `tokens:` de un motor en el settings.yml. Sólo esos clientes consultan esos motores (p. ej. una API paga como `braveapi`). La página de Searchgirl se llama `interfaz`: `interfaz:token` le habilita el motor a quien busca desde ahí |
 | `SEARCHGIRL_SIN_IDIOMA` | `duckduckgo` | Motores que se consultan sin idioma, en un pedido aparte a SearXNG, y se juntan con el resto. DuckDuckGo pide CAPTCHA cuando la búsqueda lleva idioma. `-` = ninguno |
 | `SEARCHGIRL_MOTORES_IDIOMA` | `zh:baidu,sogou,360search,quark;ru:yandex;ko:naver;cs:seznam` | Motores de un idioma: sólo entran cuando la búsqueda está en ese idioma (`zh-CN` cuenta como `zh`), así no meten ruido en las búsquedas en castellano. Un cliente que los pide por `engines` los usa igual. `-` = sin filtro |
+| `SEARCHGIRL_FAMILIAS` | `google:google,startpage;bing:bing,duckduckgo,yahoo;brave:brave,braveapi` | Motores que comparten índice: con `orden=familias` cuentan un solo voto. Un nombre cubre sus variantes (`google` cubre `google cse`, `brave` cubre `brave.news`); un motor que no figura es su propia familia. Reemplaza entera a la de fábrica. `-` = cada motor solo |
+| `SEARCHGIRL_ORDEN_TIMEOUT` | `30s` | Lo más que se espera al modelo con `orden=modelo`. `0` = sin límite |
 | `SEARCHGIRL_RITMO` | `3s` | Como mucho una búsqueda a SearXNG cada tanto, para todos los clientes juntos; las que llegan de golpe esperan su turno en fila. Los motores bloquean una dirección que les manda ráfagas. Lo que sale de la caché no espera. `0` = sin ritmo |
 | `SEARCHGIRL_RITMO_ESPERA_MAX` | `60s` | Lo más que una búsqueda espera su turno; si la fila es más larga, la API responde 503 con `Retry-After` |
 | `SEARCHGIRL_DATABASE_URL` | — | Postgres para la memoria (`postgres://usuario:clave@host:5432/base?sslmode=disable`). Guarda búsquedas, resultados, motores y el día; nunca quién buscó. Vacío = sin memoria. Con la base caída Searchgirl busca igual |

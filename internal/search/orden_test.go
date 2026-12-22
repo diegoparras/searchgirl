@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -161,5 +162,168 @@ func TestOrdenNoCambiaLoQueVaALaMemoria(t *testing.T) {
 	}
 	if len(guardado) != 2 || guardado[0].URL != "https://a.example/" || guardado[0].Rank != 1 {
 		t.Fatalf("memoria = %+v, quiero A con rank 1", guardado)
+	}
+}
+
+// modeloFalso contesta lo que se le diga, cuenta llamadas y guarda el último
+// pedido.
+type modeloFalso struct {
+	resp   string
+	err    error
+	demora time.Duration
+	n      atomic.Int32
+	prompt atomic.Value
+}
+
+func (m *modeloFalso) Available() bool { return true }
+
+func (m *modeloFalso) Complete(ctx context.Context, prompt string) (string, error) {
+	m.n.Add(1)
+	m.prompt.Store(prompt)
+	if m.demora > 0 {
+		select {
+		case <-time.After(m.demora):
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+	return m.resp, m.err
+}
+
+// sxN responde n resultados de un mismo motor (titulados R1..Rn), en orden.
+func sxN(t *testing.T, n int) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b strings.Builder
+		b.WriteString(`{"query":"x","results":[`)
+		for i := 1; i <= n; i++ {
+			if i > 1 {
+				b.WriteString(",")
+			}
+			fmt.Fprintf(&b, `{"url":"https://r%d.example/","title":"R%d","content":"c","score":%d,"engines":["mojeek"]}`, i, i, 100-i)
+		}
+		b.WriteString(`]}`)
+		_, _ = w.Write([]byte(b.String()))
+	}))
+}
+
+func titulos(rs []searx.Result) []string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.Title)
+	}
+	return out
+}
+
+func TestLeerOrden(t *testing.T) {
+	for _, c := range []struct {
+		resp string
+		n    int
+		want []int
+	}{
+		{"3, 1, 3, 9, 2", 3, []int{3, 1, 2}},
+		{"1. foo\n2. bar", 2, []int{1, 2}},
+		{"ninguno", 3, nil},
+	} {
+		if got := leerOrden(c.resp, c.n); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("leerOrden(%q, %d) = %v, quiero %v", c.resp, c.n, got, c.want)
+		}
+	}
+}
+
+func TestOrdenModeloReordena(t *testing.T) {
+	ts := sxN(t, 3)
+	defer ts.Close()
+	s := servicioAB(ts.URL)
+	s.Modelo = &modeloFalso{resp: "3,1"}
+	resp, err := s.Search(context.Background(), Query{Query: "x", Orden: "modelo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := titulos(resp.Results); !reflect.DeepEqual(got, []string{"R3", "R1", "R2"}) {
+		t.Fatalf("orden = %v", got)
+	}
+	if resp.Results[0].Rank != 1 || resp.Results[2].Rank != 3 || resp.Meta.Orden != "modelo" || resp.Meta.AvisoOrden != "" {
+		t.Fatalf("rank/meta = %d %d %+v", resp.Results[0].Rank, resp.Results[2].Rank, resp.Meta)
+	}
+}
+
+func TestOrdenModeloSoloLosPrimeros20(t *testing.T) {
+	ts := sxN(t, 25)
+	defer ts.Close()
+	s := servicioAB(ts.URL)
+	m := &modeloFalso{resp: "20"}
+	s.Modelo = m
+	resp, err := s.Search(context.Background(), Query{Query: "x", Orden: "modelo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Results[0].Title != "R20" || resp.Results[20].Title != "R21" || resp.Results[20].Rank != 21 {
+		t.Fatalf("orden = %v", titulos(resp.Results))
+	}
+	if p := m.prompt.Load().(string); strings.Contains(p, "R21") {
+		t.Fatalf("el pedido incluye el 21:\n%s", p)
+	}
+}
+
+func TestOrdenModeloIlegibleCaeAFamilias(t *testing.T) {
+	ts, _ := sxAB(t)
+	defer ts.Close()
+	s := servicioAB(ts.URL)
+	m := &modeloFalso{resp: "no sé"}
+	s.Modelo = m
+	for i := 0; i < 2; i++ {
+		resp, err := s.Search(context.Background(), Query{Query: "x", Orden: "modelo"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Results[0].URL != "https://b.example/" || resp.Meta.Orden != "familias" || resp.Meta.AvisoOrden != "respuesta del modelo ilegible" {
+			t.Fatalf("primero %s, meta %+v", resp.Results[0].URL, resp.Meta)
+		}
+	}
+	if m.n.Load() != 2 {
+		t.Fatalf("llamadas al modelo = %d, quiero 2: lo fallido no queda en la caché", m.n.Load())
+	}
+}
+
+func TestOrdenModeloLento(t *testing.T) {
+	ts := sxN(t, 3)
+	defer ts.Close()
+	s := servicioAB(ts.URL)
+	s.Modelo = &modeloFalso{resp: "3", demora: 200 * time.Millisecond}
+	s.OrdenTimeout = 50 * time.Millisecond
+	resp, err := s.Search(context.Background(), Query{Query: "x", Orden: "modelo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(resp.Meta.AvisoOrden, "tardó") || resp.Results[0].Title != "R1" {
+		t.Fatalf("meta %+v, primero %s", resp.Meta, resp.Results[0].Title)
+	}
+}
+
+func TestOrdenModeloSinModelo(t *testing.T) {
+	ts := sxN(t, 3)
+	defer ts.Close()
+	resp, err := servicioAB(ts.URL).Search(context.Background(), Query{Query: "x", Orden: "modelo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Meta.AvisoOrden != "sin modelo configurado" || len(resp.Results) != 3 {
+		t.Fatalf("meta %+v, %d resultados", resp.Meta, len(resp.Results))
+	}
+}
+
+func TestOrdenModeloPagina2NoLlama(t *testing.T) {
+	ts := sxN(t, 3)
+	defer ts.Close()
+	s := servicioAB(ts.URL)
+	m := &modeloFalso{resp: "3"}
+	s.Modelo = m
+	resp, err := s.Search(context.Background(), Query{Query: "x", Orden: "modelo", Page: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.n.Load() != 0 || resp.Meta.Orden != "familias" || resp.Meta.AvisoOrden != "" {
+		t.Fatalf("llamadas %d, meta %+v", m.n.Load(), resp.Meta)
 	}
 }
