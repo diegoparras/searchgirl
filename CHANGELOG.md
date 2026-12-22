@@ -2,6 +2,21 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.9.0] — 2026-12-22
+
+### Agregado
+- **Orden por familia de índice.** Con `orden=familias`, un resultado que traen Bing, DuckDuckGo
+  y Yahoo (que muestran el mismo índice) cuenta como un voto, no como tres. Las familias se
+  cambian con `SEARCHGIRL_FAMILIAS`. Sin `orden`, todo sigue como antes (`searxng`) hasta que el
+  banco diga cuál conviene.
+- **El modelo puede reordenar.** Con `orden=modelo` (en la API y en el MCP), el modelo de la
+  Respuesta IA reordena los primeros 20 de la primera página. Es más lento: lo pide el cliente
+  que puede esperar, la página no lo usa. Si el modelo no contesta en
+  `SEARCHGIRL_ORDEN_TIMEOUT` (30 s) o contesta algo ilegible, salen ordenados por familia y
+  `meta.aviso_orden` dice por qué. `meta.orden` dice qué orden se aplicó.
+- **El banco compara órdenes.** `searchgirl eval -orden familias` pide ese orden; el reporte
+  suma cuánto tardó cada búsqueda.
+
 ## [0.8.1] — 2026-12-22
 
 ### Corregido

@@ -282,6 +282,15 @@ producción no anduvieron, y quedaron afuera (el porqué está en el bloque).
 3. **Verificar**: los registros de `searxng` no muestran errores nuevos, y en una búsqueda en
    castellano ningún resultado viene de Yandex, Naver, Seznam ni 360.
 
+### Orden de los resultados
+
+No hay nada que configurar: `orden=familias` y `orden=modelo` andan con los valores de fábrica.
+`orden=modelo` usa el modelo de la Respuesta IA (el que figura en "Modelo IA" o en
+`LLM_BASE_URL`+`LLM_MODEL`). **Si hay `ANTHROPIC_API_KEY`, ese modelo es Claude y cada
+reordenamiento se paga.** Para cambiar qué motores comparten índice: `SEARCHGIRL_FAMILIAS`
+(lista entera, como `SEARCHGIRL_MOTORES_IDIOMA`); para el tiempo máximo del modelo:
+`SEARCHGIRL_ORDEN_TIMEOUT`.
+
 ### Banco de prueba
 
 `searchgirl eval` mide la calidad: corre 56 búsquedas fijas contra la API y dice en qué puesto
