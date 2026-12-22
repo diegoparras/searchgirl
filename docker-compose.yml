@@ -65,6 +65,12 @@ services:
       # Persiste el modelo elegido desde la UI (panel "Modelo IA"). Sin el
       # volumen de abajo la elección se pierde al reiniciar (cae a las env).
       SEARCHGIRL_CONFIG_DIR: /config
+      # Memoria opcional (Postgres): guarda lo que traen los buscadores, nunca
+      # quién buscó. Para activarla: docker compose --profile memoria up -d y en
+      # el .env:
+      #   SEARCHGIRL_DATABASE_URL=postgres://searchgirl:una-clave@postgres:5432/searchgirl?sslmode=disable
+      #   SEARCHGIRL_DB_PASSWORD=una-clave
+      SEARCHGIRL_DATABASE_URL: ${SEARCHGIRL_DATABASE_URL:-}
     volumes:
       - searchgirl-config:/config
     depends_on:
@@ -90,5 +96,19 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # Sólo con --profile memoria. Sin puerto publicado: sólo Searchgirl lo usa.
+  postgres:
+    image: postgres:17
+    container_name: searchgirl-postgres
+    profiles: [memoria]
+    environment:
+      POSTGRES_USER: searchgirl
+      POSTGRES_DB: searchgirl
+      POSTGRES_PASSWORD: ${SEARCHGIRL_DB_PASSWORD:-searchgirl}
+    volumes:
+      - searchgirl-memoria:/var/lib/postgresql/data
+    restart: unless-stopped
+
 volumes:
   searchgirl-config:
+  searchgirl-memoria:

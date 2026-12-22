@@ -2,6 +2,27 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.7.0] — 2026-12-22
+
+### Agregado
+- **Memoria (opcional).** Con `SEARCHGIRL_DATABASE_URL` apuntando a un Postgres, Searchgirl
+  guarda lo que traen los buscadores: cada búsqueda, sus resultados, en qué puesto salió cada
+  uno, qué motores lo trajeron y el día. **Nunca guarda quién buscó**: ni cliente, ni token, ni
+  usuario, ni IP, ni hora, ni cuántas veces se buscó algo; las tablas ni siquiera tienen dónde
+  (lo controla un test). Repetir la misma búsqueda el mismo día no suma nada. Lo que nadie
+  volvió a ver se olvida a los 180 días (`SEARCHGIRL_MEMORIA_DIAS`). Sin la variable, todo
+  sigue como antes. Guardar nunca demora una búsqueda: va por una cola en segundo plano; si
+  Postgres está lento o caído, Searchgirl busca igual, lo que no entra en la cola se descarta y
+  el log lo dice; cuando la base vuelve, empieza a guardar sola. Es el primer paso para que
+  Searchgirl no dependa de ningún buscador: lo que Google trae hoy queda aunque mañana deje de
+  responder.
+- **No guardar una búsqueda.** Un cliente puede pedir que una búsqueda no quede en la memoria:
+  `memoria=no` en la API o `no_guardar` en la herramienta MCP. La marca no dice quién buscó.
+- **Banco de prueba.** `searchgirl eval` corre 43 búsquedas fijas (`eval/banco.json`) contra la
+  API de una Searchgirl y mide en qué puesto aparece la respuesta correcta: cuántas quedan en el
+  top 3 y en el top 10, el promedio de 1/puesto y cuánto aporta cada motor. Escribe un reporte
+  con fecha en `eval/resultados/`. Sirve para saber si un cambio de motores mejora o empeora.
+
 ## [0.6.8] — 2026-12-20
 
 ### Agregado

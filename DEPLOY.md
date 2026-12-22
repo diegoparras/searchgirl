@@ -225,6 +225,34 @@ página más, otro. Las otras categorías no la usan.
 **Qué pasa al llegar al tope.** Brave rechaza los pedidos, SearXNG marca `braveapi` "sin
 respuesta" y General sigue con los otros motores. No se rompe nada; vuelve el mes siguiente.
 
+### Memoria en Postgres
+
+La memoria guarda lo que traen los buscadores (búsqueda, resultados, puesto, motores y el día)
+para que no se pierda aunque un buscador deje de responder. **Nunca guarda quién buscó.** Es
+opcional: sin la variable, Searchgirl funciona igual.
+
+1. **Servicio `postgres`** en el mismo proyecto: **+ Service → Postgres** (la plantilla de
+   Easypanel, versión 17 o más nueva). Anotá la **Internal Connection URL** que muestra.
+2. **Servicio `app`**, Environment:
+   ```
+   SEARCHGIRL_DATABASE_URL=postgres://USUARIO:CLAVE@PROYECTO_postgres:5432/BASE?sslmode=disable
+   ```
+   (la URL interna del paso 1). **Deploy** de `app`.
+3. **Verificar**: en los registros de `app` tiene que aparecer
+   `searchgirl: memoria activa (olvida a los 180 días)`. Si dice `la base no responde`, revisá la
+   URL: Searchgirl sigue buscando igual y reintenta cada 30 segundos.
+
+Un cliente puede pedir que una búsqueda no quede guardada: `memoria=no` en la API o
+`no_guardar: true` en la herramienta MCP de búsqueda.
+
+### Banco de prueba
+
+`searchgirl eval` mide la calidad: corre 43 búsquedas fijas contra la API y dice en qué puesto
+aparece la respuesta correcta. Se corre desde cualquier máquina con el binario y un token de la
+API (ver `eval/README.md`). Para medir también Brave, el token tiene que figurar en
+`SEARCHGIRL_SEARXNG_TOKENS` (por ejemplo `banco-brave:EL_TOKEN_INTERNO`); cada corrida gasta
+unas 43 consultas.
+
 ---
 
 ## Otros paneles / VPS pelado

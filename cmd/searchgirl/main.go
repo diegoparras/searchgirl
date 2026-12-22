@@ -13,7 +13,7 @@ import (
 // version es la unica fuente de verdad del numero: la usan el cartel de
 // arranque, /api/config, el MCP y el CI (searchgirl notas -version). Cada
 // version tiene su seccion en CHANGELOG.md (lo exige un test).
-const version = "0.6.8"
+const version = "0.7.0"
 
 func main() {
 	// No arguments = serve. "Fácil de usar" starts here.
@@ -69,5 +69,7 @@ environment:
   SEARXNG_TIMEOUT              per-search timeout (default 10s)
   SEARCHGIRL_DEFAULT_LANGUAGE  default language (default es)
   SEARCHGIRL_SAFESEARCH        default safesearch 0|1|2 (default 0)
+  SEARCHGIRL_DATABASE_URL      Postgres for the memory (optional; empty = no memory)
+  SEARCHGIRL_MEMORIA_DIAS      forget what nobody saw again after N days (default 180)
 `)
 }
