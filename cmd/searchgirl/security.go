@@ -106,6 +106,15 @@ func envFloat(key string, def float64) float64 {
 	return f
 }
 
+// envInt lee un entero positivo; vacío, inválido, cero o negativo = def.
+func envInt(key string, def int) int {
+	n, err := strconv.Atoi(os.Getenv(key))
+	if err != nil || n <= 0 {
+		return def
+	}
+	return n
+}
+
 // parseTrustedProxies accepts bare IPs and CIDRs, comma-separated. Invalid
 // entries are ignored (better a stricter limiter than a silent bypass).
 func parseTrustedProxies(s string) []*net.IPNet {

@@ -130,6 +130,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Category:  qs.Get("category"),
 		Language:  qs.Get("language"),
 		TimeRange: qs.Get("time_range"),
+		// memoria=no: que esta búsqueda no quede en la memoria.
+		NoGuardar: qs.Get("memoria") == "no",
 	}
 	if strings.TrimSpace(q.Query) == "" {
 		writeErr(w, http.StatusBadRequest, "missing required parameter: q")

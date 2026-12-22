@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -142,5 +143,33 @@ func TestSearchBusyIs503(t *testing.T) {
 		if want == http.StatusServiceUnavailable && resp.Header.Get("Retry-After") == "" {
 			t.Error("falta Retry-After")
 		}
+	}
+}
+
+type memoriaContador struct{ n atomic.Int32 }
+
+func (m *memoriaContador) Guardar(string, string, string, int, []searx.Result) { m.n.Add(1) }
+
+// memoria=no en la API: la búsqueda no queda en la memoria (la marca no dice
+// quién buscó).
+func TestSearchMemoriaNo(t *testing.T) {
+	sx := fakeSearx(t)
+	defer sx.Close()
+	m := &memoriaContador{}
+	svc := &search.Service{Client: searx.New(sx.URL, time.Second), DefaultLanguage: "es", Memoria: m}
+	mux := http.NewServeMux()
+	New(svc, "9.9.9").Mount(mux)
+	app := httptest.NewServer(mux)
+	defer app.Close()
+
+	for _, q := range []string{"/api/search?q=uno&memoria=no", "/api/search?q=dos"} {
+		resp, err := http.Get(app.URL + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	if m.n.Load() != 1 {
+		t.Fatalf("guardadas = %d, quiero 1 (sólo la que no dice memoria=no)", m.n.Load())
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/diegoparras/searchgirl/internal/fetch"
 	"github.com/diegoparras/searchgirl/internal/llm"
 	"github.com/diegoparras/searchgirl/internal/mcpsrv"
+	"github.com/diegoparras/searchgirl/internal/memoria"
 	"github.com/diegoparras/searchgirl/internal/novedades"
 	"github.com/diegoparras/searchgirl/internal/search"
 	"github.com/diegoparras/searchgirl/internal/tokens"
@@ -35,6 +36,18 @@ func cmdServe(args []string) error {
 	_ = fs.Parse(args)
 
 	svc := search.FromEnv()
+	// Memoria opcional: sin SEARCHGIRL_DATABASE_URL, Searchgirl funciona como
+	// siempre. Con la base caída arranca igual y empieza a guardar cuando
+	// vuelve.
+	if dbURL := os.Getenv("SEARCHGIRL_DATABASE_URL"); dbURL != "" {
+		mem, err := memoria.Abrir(dbURL, envInt("SEARCHGIRL_MEMORIA_DIAS", 180), os.Stderr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "searchgirl: memoria apagada:", err)
+		} else {
+			go mem.Run(context.Background())
+			svc.Memoria = mem
+		}
+	}
 	reader := fetch.FromEnv()
 	// El proveedor LLM es runtime-switchable: el Store envuelve al provider
 	// activo (elegido desde la UI) y cae al de env cuando no hay nada guardado.

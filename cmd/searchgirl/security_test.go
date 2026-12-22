@@ -53,3 +53,16 @@ func TestClientIPBehindTrustedProxy(t *testing.T) {
 		t.Errorf("sin trusted: ip = %s, want peer", ip)
 	}
 }
+
+func TestEnvInt(t *testing.T) {
+	t.Setenv("SG_PRUEBA_INT", "")
+	if envInt("SG_PRUEBA_INT", 180) != 180 {
+		t.Error("vacía: quiero el default")
+	}
+	for v, want := range map[string]int{"30": 30, "0": 180, "-5": 180, "abc": 180} {
+		t.Setenv("SG_PRUEBA_INT", v)
+		if got := envInt("SG_PRUEBA_INT", 180); got != want {
+			t.Errorf("envInt(%q) = %d, quiero %d", v, got, want)
+		}
+	}
+}

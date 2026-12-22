@@ -33,6 +33,11 @@ type Service struct {
 	// Quien no figura busca sin motores privados.
 	EngineTokens map[string][]string
 
+	// Memoria recibe cada búsqueda real exitosa con resultados (no las de la
+	// caché, ni las fallidas, ni las marcadas NoGuardar), para guardarla sin
+	// quién buscó: la interfaz no recibe el cliente. nil = sin memoria.
+	Memoria Memoria
+
 	// Log recibe una línea por cada búsqueda que llega a SearXNG (no las que
 	// salen de la caché): quién buscó, si fue con motores privados, qué
 	// motores trajeron resultados y cuáles fallaron. Nunca la consulta en sí.
@@ -147,6 +152,11 @@ func ParseEngineList(s, def string) []string {
 }
 
 // Query is a search request before defaults. Zero values mean "use default".
+// Memoria guarda lo que traen los buscadores. Guardar no puede bloquear.
+type Memoria interface {
+	Guardar(consulta, categoria, idioma string, pagina int, resultados []searx.Result)
+}
+
 type Query struct {
 	Query      string
 	Category   string
@@ -155,6 +165,9 @@ type Query struct {
 	SafeSearch *int // nil = default
 	Page       int
 	Engines    []string
+	// NoGuardar pide que esta búsqueda no quede en la memoria. No dice quién
+	// buscó: es una marca de la búsqueda, no del cliente.
+	NoGuardar bool
 }
 
 func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) {
@@ -208,6 +221,9 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		}
 		resp, err := s.searchSplit(ctx, params)
 		s.logSearch(caller, params, resp, espera, err)
+		if err == nil && s.Memoria != nil && !q.NoGuardar && resp != nil && len(resp.Results) > 0 {
+			s.Memoria.Guardar(params.Query, params.Category, params.Language, params.Page, resp.Results)
+		}
 		return resp, err
 	})
 	if err != nil {
