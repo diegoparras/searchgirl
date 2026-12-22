@@ -177,6 +177,9 @@ type Query struct {
 	// NoGuardar pide que esta búsqueda no quede en la memoria. No dice quién
 	// buscó: es una marca de la búsqueda, no del cliente.
 	NoGuardar bool
+	// SoloMotores consulta sólo Engines, sin sumar los motores de la
+	// categoría: sirve para probar un motor apagado sin tocar el resto.
+	SoloMotores bool
 }
 
 func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) {
@@ -192,6 +195,9 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 	if !searx.ValidTimeRange(q.TimeRange) {
 		return nil, fmt.Errorf("unknown time_range %q (valid: %s)", q.TimeRange, strings.Join(searx.TimeRanges, ", "))
 	}
+	if q.SoloMotores && len(q.Engines) == 0 {
+		return nil, fmt.Errorf("solo_motores needs engines")
+	}
 	if q.Language == "" {
 		q.Language = s.DefaultLanguage
 	}
@@ -206,21 +212,22 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 		q.Page = 1
 	}
 	params := searx.Params{
-		Query:      strings.TrimSpace(q.Query),
-		Category:   q.Category,
-		Language:   q.Language,
-		TimeRange:  q.TimeRange,
-		SafeSearch: safe,
-		Page:       q.Page,
-		Engines:    q.Engines,
-		Tokens:     s.EngineTokens[strings.ToLower(CallerFrom(ctx))],
+		Query:       strings.TrimSpace(q.Query),
+		Category:    q.Category,
+		Language:    q.Language,
+		TimeRange:   q.TimeRange,
+		SafeSearch:  safe,
+		Page:        q.Page,
+		Engines:     q.Engines,
+		SoloMotores: q.SoloMotores,
+		Tokens:      s.EngineTokens[strings.ToLower(CallerFrom(ctx))],
 	}
 	// Los tokens van en la clave: un resultado con motores privados no se le
 	// sirve desde la caché a quien no los tiene, ni al revés.
-	key := fmt.Sprintf("%s|%s|%s|%s|%d|%d|%s|%s",
+	key := fmt.Sprintf("%s|%s|%s|%s|%d|%d|%s|%s|%t",
 		strings.ToLower(params.Query), params.Category, params.Language,
 		params.TimeRange, params.SafeSearch, params.Page, strings.Join(params.Engines, ","),
-		strings.Join(params.Tokens, ","))
+		strings.Join(params.Tokens, ","), params.SoloMotores)
 	caller := CallerFrom(ctx)
 	val, cached, err := s.SearchCache.Do(key, func() (any, error) {
 		espera, err := s.Ritmo.Esperar(ctx)
@@ -252,7 +259,10 @@ func (s *Service) Search(ctx context.Context, q Query) (*searx.Response, error) 
 // los motores de ella), y junta los resultados. Si el pedido aparte falla, el
 // motor cuenta como fallado y queda lo del principal.
 func (s *Service) searchSplit(ctx context.Context, p searx.Params) (*searx.Response, error) {
-	sin := s.noLanguageFor(ctx, p)
+	var sin []string
+	if !p.SoloMotores {
+		sin = s.noLanguageFor(ctx, p)
+	}
 	if len(sin) == 0 {
 		return s.Client.Search(ctx, p)
 	}

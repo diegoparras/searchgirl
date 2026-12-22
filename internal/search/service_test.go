@@ -224,3 +224,36 @@ func TestSearchLogsEnginesPerCaller(t *testing.T) {
 		t.Error("la consulta no debe aparecer en el log")
 	}
 }
+
+// solo_motores sin motores pedidos no tiene sentido: es un error del cliente,
+// no una búsqueda en toda la categoría.
+func TestSoloMotoresSinEnginesEsError(t *testing.T) {
+	f := &fakeSearx{}
+	ts := f.server(t)
+	defer ts.Close()
+	s := &Service{Client: searx.New(ts.URL, time.Second), DefaultLanguage: "es"}
+	_, err := s.Search(context.Background(), Query{Query: "x", SoloMotores: true})
+	if err == nil || !strings.Contains(err.Error(), "engines") {
+		t.Fatalf("err = %v, quiero uno que hable de engines", err)
+	}
+	if len(f.calls()) != 0 {
+		t.Fatalf("llegó a SearXNG: %v", f.calls())
+	}
+}
+
+// La caché no mezcla la búsqueda "sólo estos motores" con la normal que pide
+// los mismos motores (que además suma los de la categoría).
+func TestSoloMotoresCacheAparte(t *testing.T) {
+	f := &fakeSearx{}
+	ts := f.server(t)
+	defer ts.Close()
+	s := &Service{Client: searx.New(ts.URL, time.Second), DefaultLanguage: "es", SearchCache: cache.New(time.Minute, 16)}
+	for _, solo := range []bool{false, true, true} {
+		if _, err := s.Search(context.Background(), Query{Query: "x", Engines: []string{"baidu"}, SoloMotores: solo}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(f.calls()); n != 2 {
+		t.Fatalf("pedidos a SearXNG = %d, quiero 2", n)
+	}
+}

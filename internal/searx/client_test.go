@@ -233,3 +233,27 @@ func TestEnginesGroupsByCategory(t *testing.T) {
 		t.Errorf("news engines = %v", got["news"])
 	}
 }
+
+// Con SoloMotores, SearXNG consulta sólo los motores pedidos: no se manda la
+// categoría (SearXNG sumaría todos sus motores) ni disabled_engines.
+func TestParamsSoloMotoresNoMandaCategoria(t *testing.T) {
+	var got url.Values
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		_, _ = w.Write([]byte(fixture))
+	}))
+	defer ts.Close()
+	c := New(ts.URL, 5*time.Second)
+	p := Params{Query: "x", Category: "general", Engines: []string{"baidu"}, DisabledEngines: []string{"yandex"}, SoloMotores: true}
+	if _, err := c.Search(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if got.Get("engines") != "baidu" {
+		t.Errorf("engines = %q", got.Get("engines"))
+	}
+	for _, k := range []string{"categories", "disabled_engines"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("con SoloMotores no debe ir %s (llegó %q)", k, got.Get(k))
+		}
+	}
+}

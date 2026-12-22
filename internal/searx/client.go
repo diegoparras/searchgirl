@@ -76,6 +76,9 @@ type Params struct {
 	// disabled_engines=motor__categoria). Necesita Category; sin ella no hace
 	// nada.
 	DisabledEngines []string
+	// SoloMotores consulta sólo Engines: no se manda la categoría (SearXNG
+	// sumaría todos sus motores) ni DisabledEngines.
+	SoloMotores bool
 }
 
 // Search runs one metasearch and returns the normalized response.
@@ -86,7 +89,7 @@ func (c *Client) Search(ctx context.Context, p Params) (*Response, error) {
 	v := url.Values{}
 	v.Set("q", p.Query)
 	v.Set("format", "json")
-	if p.Category != "" {
+	if p.Category != "" && !p.SoloMotores {
 		v.Set("categories", p.Category)
 	}
 	if p.Language != "" {
@@ -105,7 +108,7 @@ func (c *Client) Search(ctx context.Context, p Params) (*Response, error) {
 	if len(p.Tokens) > 0 {
 		v.Set("tokens", strings.Join(p.Tokens, ","))
 	}
-	if len(p.DisabledEngines) > 0 && p.Category != "" {
+	if len(p.DisabledEngines) > 0 && p.Category != "" && !p.SoloMotores {
 		off := make([]string, 0, len(p.DisabledEngines))
 		for _, e := range p.DisabledEngines {
 			off = append(off, e+"__"+p.Category)

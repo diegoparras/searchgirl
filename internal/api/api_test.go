@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -171,5 +172,38 @@ func TestSearchMemoriaNo(t *testing.T) {
 	}
 	if m.n.Load() != 1 {
 		t.Fatalf("guardadas = %d, quiero 1 (sólo la que no dice memoria=no)", m.n.Load())
+	}
+}
+
+// solo_motores=1 en la API llega a SearXNG como "sólo estos motores" (sin
+// categoría); sin engines es un 400.
+func TestSearchSoloMotores(t *testing.T) {
+	var got url.Values
+	sx := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		_, _ = w.Write([]byte(`{"query":"x","results":[]}`))
+	}))
+	defer sx.Close()
+	svc := &search.Service{Client: searx.New(sx.URL, time.Second), DefaultLanguage: "es"}
+	mux := http.NewServeMux()
+	New(svc, "9.9.9").Mount(mux)
+	app := httptest.NewServer(mux)
+	defer app.Close()
+
+	resp, err := http.Get(app.URL + "/api/search?q=x&engines=baidu&solo_motores=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 || got.Get("engines") != "baidu" || got.Has("categories") {
+		t.Fatalf("status %d, pedido a SearXNG %v", resp.StatusCode, got)
+	}
+	resp, err = http.Get(app.URL + "/api/search?q=x&solo_motores=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("sin engines: status %d, quiero 400", resp.StatusCode)
 	}
 }
