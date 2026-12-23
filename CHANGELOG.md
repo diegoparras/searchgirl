@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.10.0] — 2026-12-22
+
+### Agregado
+- **Buscar en el mundo.** Con `mundo=zh,en` (o `mundo=1` para la lista de fábrica, `en,zh,ru,ko`)
+  la búsqueda se traduce a esos idiomas, se hace con los motores de cada uno y lo que trae vuelve
+  traducido al castellano, mezclado con lo de siempre y marcado con su idioma
+  (`idioma`, `titulo_original`). `mundo_original=1` lo deja sin traducir. Usa el modelo de la
+  Respuesta IA: con Ollama es gratis, con Claude se paga. Anda en la API y en el MCP.
+- **La página busca en el mundo.** En General, el selector "Mundo" elige los idiomas (se recuerda
+  en el navegador). Lo de afuera llega aparte y no mueve la lista: aparece un aviso
+  "Llegaron N resultados de afuera" y se suman al tocarlo, con el idioma y el título original.
+- **El banco mide el mundo**: `searchgirl eval -mundo 1`.
+
 ## [0.9.1] — 2026-12-22
 
 ### Corregido

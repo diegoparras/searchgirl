@@ -291,6 +291,16 @@ reordenamiento se paga.** Para cambiar qué motores comparten índice: `SEARCHGI
 (lista entera, como `SEARCHGIRL_MOTORES_IDIOMA`); para el tiempo máximo del modelo:
 `SEARCHGIRL_ORDEN_TIMEOUT`.
 
+### Buscar en el mundo
+
+No hay nada que configurar: usa el mismo modelo que la Respuesta IA y los motores por idioma que
+ya están prendidos (`SEARCHGIRL_MOTORES_IDIOMA`). Sin modelo, la página no muestra el selector
+"Mundo" y la API devuelve la búsqueda de siempre con `meta.aviso_mundo`. **Si hay
+`ANTHROPIC_API_KEY`, cada búsqueda con mundo se paga.** Cada idioma suma una búsqueda al ritmo:
+con 4 idiomas y el ritmo de 3 s, la página ocupa unos 12 s de fila por búsqueda. Para cambiar
+los idiomas de fábrica: `SEARCHGIRL_MUNDO_IDIOMAS`; para el tope: `SEARCHGIRL_MUNDO_TIMEOUT`
+(menos que el corte del servidor, 120 s).
+
 ### Banco de prueba
 
 `searchgirl eval` mide la calidad: corre 70 búsquedas fijas contra la API y dice en qué puesto

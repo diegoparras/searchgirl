@@ -85,6 +85,28 @@ voto empeora los casos de siempre: que coincidan es una buena señal. El modelo 
 cuádruple y tampoco mejora; con un modelo más grande el resultado puede ser otro, y el banco
 sirve para medirlo (`searchgirl eval -orden modelo`).
 
+**Buscar en el mundo** (`mundo`, también en la herramienta `search` del MCP): traduce la búsqueda
+a otros idiomas, la hace con los motores de cada idioma (360search en chino, Yandex en ruso,
+Naver en coreano) y devuelve lo que encuentra traducido al castellano, mezclado con lo de
+siempre según el puntaje de SearXNG.
+
+- `mundo=zh,en`: códigos separados por coma (`en`, `zh`, `ru`, `ko`, `ja`, `cs`, `de`, `fr`,
+  `pt`, `it`); `mundo=1`: la lista de fábrica (`SEARCHGIRL_MUNDO_IDIOMAS`, `en,zh,ru,ko`). Un
+  idioma igual al de la búsqueda se saltea.
+- Cada resultado de afuera trae `idioma`, y `titulo_original`/`resumen_original` con el texto
+  como estaba. `mundo_original=1` los deja sin traducir (más rápido).
+- `solo_mundo=1` devuelve sólo los de afuera (lo usa la página, que los suma cuando se toca el
+  aviso). Sólo en la primera página.
+- `meta.mundo` dice qué idiomas se consultaron y `meta.aviso_mundo` qué no se pudo hacer (sin
+  modelo, el ritmo ocupado, más de `SEARCHGIRL_MUNDO_TIMEOUT`). La búsqueda de siempre vuelve
+  igual.
+- Usa el modelo de la Respuesta IA para traducir: **con Claude, cada búsqueda con mundo se paga**
+  (un pedido para la búsqueda y uno por idioma); con Ollama es gratis. Cada idioma es una
+  búsqueda más que pasa por el ritmo, y no usa motores pagos como Brave.
+- Las marcas y los nombres propios no se traducen: las palabras con mayúscula (salvo la primera)
+  y lo que va entre comillas se agregan si el modelo las pierde. Para proteger una marca en
+  minúscula, ponela entre comillas: `zapatillas "topper"`.
+
 ### 3. MCP (para Claude Code, Claude Desktop o cualquier cliente MCP)
 
 El servidor MCP corre en `http://localhost:8089/mcp` (transporte streamable HTTP). Tools:
@@ -143,6 +165,8 @@ LLM_MODEL=qwen2.5:7b
 | `SEARCHGIRL_MOTORES_IDIOMA` | `zh:baidu,sogou,360search,quark;ru:yandex;ko:naver;cs:seznam` | Motores de un idioma: sólo entran cuando la búsqueda está en ese idioma (`zh-CN` cuenta como `zh`), así no meten ruido en las búsquedas en castellano. Un cliente que los pide por `engines` los usa igual. `-` = sin filtro |
 | `SEARCHGIRL_FAMILIAS` | `google:google,startpage;bing:bing,duckduckgo,yahoo;brave:brave,braveapi` | Motores que comparten índice: con `orden=familias` cuentan un solo voto. Un nombre cubre sus variantes (`google` cubre `google cse`, `brave` cubre `brave.news`); un motor que no figura es su propia familia. Reemplaza entera a la de fábrica. `-` = cada motor solo |
 | `SEARCHGIRL_ORDEN_TIMEOUT` | `30s` | Lo más que se espera al modelo con `orden=modelo`. `0` = sin límite |
+| `SEARCHGIRL_MUNDO_IDIOMAS` | `en,zh,ru,ko` | Idiomas de `mundo=1` y los que la página trae marcados la primera vez |
+| `SEARCHGIRL_MUNDO_TIMEOUT` | `90s` | Lo más que espera todo el mundo de una búsqueda (traducir, buscar en cada idioma, traducir de vuelta). Pasado eso devuelve lo que llegó y lo avisa. `0` = sin límite |
 | `SEARCHGIRL_RITMO` | `3s` | Como mucho una búsqueda a SearXNG cada tanto, para todos los clientes juntos; las que llegan de golpe esperan su turno en fila. Los motores bloquean una dirección que les manda ráfagas. Lo que sale de la caché no espera. `0` = sin ritmo |
 | `SEARCHGIRL_RITMO_ESPERA_MAX` | `60s` | Lo más que una búsqueda espera su turno; si la fila es más larga, la API responde 503 con `Retry-After` |
 | `SEARCHGIRL_DATABASE_URL` | — | Postgres para la memoria (`postgres://usuario:clave@host:5432/base?sslmode=disable`). Guarda búsquedas, resultados, motores y el día; nunca quién buscó. Vacío = sin memoria. Con la base caída Searchgirl busca igual |
