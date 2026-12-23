@@ -118,17 +118,13 @@ engines:
   - name: yahoo
     disabled: false
     network: residencial
-  # Mojeek tiene índice propio (no es Google ni Bing por detrás). SearXNG lo
-  # marca inactivo porque a veces pide un captcha de prueba de trabajo; el
-  # 2026-11-24 respondía bien. Si queda "sin respuesta" casi siempre, se apaga
-  # con disabled: true.
-  #
-  # Va SIN network a propósito: SearXNG pausa la red entera cuando un motor
-  # recibe un 403, y Mojeek los da seguido. Compartiendo red con otros, cada
-  # rechazo los dejaba 3 minutos sin responder; así falla sólo él.
+  # Mojeek, apagado: tiene índice propio, pero pide un captcha de prueba de
+  # trabajo y SearXNG lo trae inactivo. El 2026-11-24 respondía; el 2026-12-23
+  # rechazó (403) las 15 búsquedas de la prueba. Si se vuelve a prender, va SIN
+  # network: SearXNG pausa la red entera cuando un motor recibe un 403.
   - name: mojeek
-    disabled: false
-    inactive: false
+    disabled: true
+    inactive: true
   - name: google cse
     network: residencial
   # Imágenes: Google CSE también bloquea la IP del VPS en esta categoría.
@@ -159,6 +155,12 @@ engines:
   # ruso, naver coreano, seznam checo) Searchgirl los apaga en las búsquedas
   # que no son en su idioma (SEARCHGIRL_MOTORES_IDIOMA).
   - name: mwmbl
+    disabled: false
+  # Keenable: índice propio, sin clave ni cuenta. El 2026-12-23, consultado solo
+  # y directo con el banco, trajo la respuesta entre los 10 primeros en 32 de 34
+  # casos generales. Va directo: el tope por hora es por IP. Guarda datos de uso
+  # según su política de privacidad; ve la IP del servidor, no la de quien busca.
+  - name: keenable
     disabled: false
   - name: 360search
     disabled: false

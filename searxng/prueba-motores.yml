@@ -17,7 +17,7 @@
 # variante directa: ya se pueden pedir por nombre. startpage y tonline vienen
 # desactivados del todo (inactive) y acá se cargan.
 #
-# Afuera: marginalia (pide clave de API) y mojeek (ya está en General).
+# Afuera: marginalia (pide clave de API) y mojeek (apagado en settings.yml).
 
   - name: startpage
     inactive: false

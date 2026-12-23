@@ -167,8 +167,8 @@ incluso desde una IP hogareña. Con el proxy se pueden probar poniendo `disabled
 **Varios motores "sin respuesta" a la vez, y vuelven solos a los 3 minutos.** SearXNG no pausa el
 motor que recibió el 403, sino la red por la que salió: todos los que tienen el mismo `network:`
 quedan en pausa juntos. Pasó con Mojeek, que rechaza seguido y se llevaba puestos a Google CSE y
-Yahoo. Por eso Mojeek va sin `network`: sale directo y, si lo rechazan, falla sólo él. Si otro
-motor hace lo mismo, sacale también la línea `network:`.
+Yahoo; hoy Mojeek está apagado porque rechazaba todas las búsquedas. Si otro motor hace lo mismo,
+sacale la línea `network:`: sale directo y, si lo rechazan, falla sólo él.
 
 ### Brave Search API sin pasarte de presupuesto
 
