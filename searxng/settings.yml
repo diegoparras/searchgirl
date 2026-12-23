@@ -73,7 +73,8 @@ outgoing:
 #   - startpage y mojeek: piden un captcha de prueba de trabajo y SearXNG los
 #     desactiva.
 # Prenderlos no suma resultados y deja "sin respuesta" en cada búsqueda. Con un
-# proxy residencial se pueden probar: disabled: false y network: residencial.
+# proxy residencial se pueden probar: disabled: false y network: residencial
+# (Mojeek no: ver su entrada).
 #
 # DuckDuckGo va dos veces porque son dos puertas distintas: "duckduckgo" usa
 # html.duckduckgo.com (sin JavaScript) y "duckduckgo web" la API d.js que usa
@@ -117,10 +118,13 @@ engines:
   # marca inactivo porque a veces pide un captcha de prueba de trabajo; el
   # 2026-11-24 respondía bien. Si queda "sin respuesta" casi siempre, se apaga
   # con disabled: true.
+  #
+  # Va SIN network a propósito: SearXNG pausa la red entera cuando un motor
+  # recibe un 403, y Mojeek los da seguido. Compartiendo red con otros, cada
+  # rechazo los dejaba 3 minutos sin responder; así falla sólo él.
   - name: mojeek
     disabled: false
     inactive: false
-    network: residencial
   - name: google cse
     network: residencial
   # Imágenes: Google CSE también bloquea la IP del VPS en esta categoría.
