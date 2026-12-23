@@ -93,3 +93,13 @@ searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -mundo 1 -
 - Con pausa larga: los 70 casos con `-mundo 1` y 20 s de pausa voltearon a SearXNG.
 - Para comparar: los de tipo `mundo` con `-solo-mundo` tienen que acertar más que sin mundo, y los
   de siempre no tienen que empeorar en top 3 ni en MRR.
+
+Medido el 2026-12-23 con la 0.10.2, los 6 casos `mundo`:
+
+| | top 3 | top 10 | tiempo promedio |
+|---|---|---|---|
+| sin mundo | 2 | 3 | 1,4 s |
+| sólo lo de afuera, `en` | 6 | 6 | 26,7 s |
+| sólo lo de afuera, `1` (`en,zh,ru,ko`) | 5 | 6 | 88,4 s |
+
+Son pocos casos, y todos nombran el sitio que buscan. El acierto mira sólo el dominio.
