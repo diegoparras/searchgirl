@@ -57,6 +57,9 @@ type Service struct {
 	// Modelo reordena los primeros 20 con orden=modelo. nil = sin modelo:
 	// esas búsquedas quedan por familias y lo avisan.
 	Modelo Modelo
+	// MotoresFlojos son los que traen mucho ruido: lo que trae sólo alguno de
+	// ellos pesa menos (ver bajarFlojos). nil = ninguno.
+	MotoresFlojos []string
 	// OrdenTimeout es lo más que se espera al modelo (0 = sin límite).
 	OrdenTimeout time.Duration
 
@@ -100,6 +103,7 @@ type Service struct {
 //	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
 //	SEARCHGIRL_MOTORES_IDIOMA    motores que sólo entran con búsquedas en su idioma ("zh:baidu,sogou;ru:yandex"; "-" = ninguno)
 //	SEARCHGIRL_FAMILIAS          motores que comparten índice ("bing:bing,duckduckgo,yahoo;..."; "-" = cada motor solo)
+//	SEARCHGIRL_MOTORES_FLOJOS    motores ruidosos: lo que trae sólo alguno de ellos pesa menos (default mwmbl; "-" = ninguno)
 //	SEARCHGIRL_MUNDO_IDIOMAS     idiomas de mundo=1 (default "en")
 //	SEARCHGIRL_MUNDO_TIMEOUT     lo más que espera el mundo de una búsqueda (default 90s; 0 = sin límite)
 //	SEARCHGIRL_ORDEN_TIMEOUT     lo más que se espera al modelo con orden=modelo (default 30s; 0 = sin límite)
@@ -151,6 +155,7 @@ func FromEnv() *Service {
 		PrivateEngines:    ParseEngineList(os.Getenv("SEARCHGIRL_MOTORES_PRIVADOS"), "braveapi"),
 		LanguageEngines:   ParseLanguageEngines(os.Getenv("SEARCHGIRL_MOTORES_IDIOMA"), DefaultLanguageEngines),
 		Familias:          ParseFamilias(os.Getenv("SEARCHGIRL_FAMILIAS"), DefaultFamilias),
+		MotoresFlojos:     ParseEngineList(os.Getenv("SEARCHGIRL_MOTORES_FLOJOS"), "mwmbl"),
 		OrdenTimeout:      envDuration("SEARCHGIRL_ORDEN_TIMEOUT", tiempoOrden),
 		MundoIdiomas:      ParseEngineList(os.Getenv("SEARCHGIRL_MUNDO_IDIOMAS"), DefaultMundoIdiomas),
 		MundoTimeout:      envDuration("SEARCHGIRL_MUNDO_TIMEOUT", tiempoMundo),
@@ -360,6 +365,9 @@ func (s *Service) buscarBase(ctx context.Context, q Query, orden string) (*searx
 			}
 		}
 		if err == nil && resp != nil {
+			if !params.SoloMotores && len(s.MotoresFlojos) > 0 {
+				resp.Results = bajarFlojos(resp.Results, s.MotoresFlojos)
+			}
 			s.ordenar(ctx, resp, orden, params.Query, params.Page)
 		}
 		return resp, err

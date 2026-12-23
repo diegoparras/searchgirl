@@ -71,6 +71,9 @@ ISO), independiente del JSON crudo de SearXNG.
 
 Sin `orden` rige el de fábrica (`searxng`). La página web no lo manda.
 
+En los tres, lo que trajo **sólo** un motor ruidoso (`SEARCHGIRL_MOTORES_FLOJOS`, Mwmbl) vale la
+quinta parte, para que no ocupe los primeros puestos. Si otro motor trae lo mismo, no pierde nada.
+
 Medido con el banco el 22/12/2026 (70 casos; MRR = qué tan arriba aparece la respuesta, 1 es
 siempre primera):
 
@@ -169,6 +172,7 @@ LLM_MODEL=qwen2.5:7b
 | `SEARCHGIRL_SIN_IDIOMA` | `duckduckgo` | Motores que se consultan sin idioma, en un pedido aparte a SearXNG, y se juntan con el resto. DuckDuckGo pide CAPTCHA cuando la búsqueda lleva idioma. `-` = ninguno |
 | `SEARCHGIRL_MOTORES_IDIOMA` | `zh:baidu,sogou,360search,quark;ru:yandex;ko:naver;cs:seznam` | Motores de un idioma: sólo entran cuando la búsqueda está en ese idioma (`zh-CN` cuenta como `zh`), así no meten ruido en las búsquedas en castellano. Un cliente que los pide por `engines` los usa igual. `-` = sin filtro |
 | `SEARCHGIRL_FAMILIAS` | `google:google,startpage;bing:bing,duckduckgo,yahoo;brave:brave,braveapi` | Motores que comparten índice: con `orden=familias` cuentan un solo voto. Un nombre cubre sus variantes (`google` cubre `google cse`, `brave` cubre `brave.news`); un motor que no figura es su propia familia. Reemplaza entera a la de fábrica. `-` = cada motor solo |
+| `SEARCHGIRL_MOTORES_FLOJOS` | `mwmbl` | Motores que traen mucho ruido: lo que trae sólo alguno de ellos pesa la quinta parte. Con `solo_motores=1` no se aplica. `-` = ninguno |
 | `SEARCHGIRL_ORDEN_TIMEOUT` | `30s` | Lo más que se espera al modelo con `orden=modelo`. `0` = sin límite |
 | `SEARCHGIRL_MUNDO_IDIOMAS` | `en` | Idiomas de `mundo=1`, separados por coma. En la página no viene ninguno marcado: se eligen en "Mundo" |
 | `SEARCHGIRL_MUNDO_TIMEOUT` | `90s` | Lo más que espera todo el mundo de una búsqueda (traducir, buscar en cada idioma, traducir de vuelta). Pasado eso devuelve lo que llegó y lo avisa. `0` = sin límite |

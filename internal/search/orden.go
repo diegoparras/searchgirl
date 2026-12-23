@@ -81,6 +81,40 @@ func porFamilias(rs []searx.Result, fam map[string]string) []searx.Result {
 	return out
 }
 
+// pesoFlojo es cuánto vale el puntaje de lo que trajeron sólo motores flojos.
+// Con 0,2, lo primero de un motor flojo empata con el quinto de uno bueno.
+const pesoFlojo = 0.2
+
+// bajarFlojos baja lo que trajeron sólo motores flojos. Si otro motor
+// coincide, el resultado no pierde nada: por eso no sirve el weight de
+// SearXNG, que castiga también las coincidencias. Devuelve un slice nuevo
+// ordenado y con los puestos renumerados; no toca rs, que puede estar camino
+// a la memoria.
+func bajarFlojos(rs []searx.Result, flojos []string) []searx.Result {
+	out := append([]searx.Result{}, rs...)
+	if len(flojos) == 0 {
+		return out
+	}
+	flojo := map[string]bool{}
+	for _, m := range flojos {
+		flojo[strings.ToLower(m)] = true
+	}
+	for i := range out {
+		solo := len(out[i].Engines) > 0
+		for _, e := range out[i].Engines {
+			solo = solo && flojo[strings.ToLower(e)]
+		}
+		if solo {
+			out[i].Score *= pesoFlojo
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	for i := range out {
+		out[i].Rank = i + 1
+	}
+	return out
+}
+
 // Ordenes son los valores válidos de orden.
 var Ordenes = []string{"searxng", "familias", "modelo"}
 

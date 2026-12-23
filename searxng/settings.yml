@@ -108,8 +108,12 @@ engines:
     disabled: false
     categories: [general, web]
     network: residencial
+  # Bing web, apagado: el 2026-12-23, de 15 búsquedas en castellano contestó 11
+  # y en 10 trajo cosas sin relación, distintas cada vez para la misma búsqueda.
+  # Yahoo y DuckDuckGo muestran en buena parte lo mismo que Bing. Para apagarlo
+  # hace falta disabled: true; borrar la entrada lo vuelve a prender.
   - name: bing
-    disabled: false
+    disabled: true
     network: residencial
   - name: yahoo
     disabled: false

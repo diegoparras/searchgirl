@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.10.4] — 2026-12-23
+
+### Cambiado
+- **Lo que trae sólo Mwmbl ya no ocupa los primeros puestos.** Mwmbl engancha palabras sueltas
+  ("una guía para plantar tomates" daba primero una guía de facturación). Ahora, lo que trae él solo
+  vale la quinta parte; si otro motor coincide, no pierde nada. La lista se cambia con
+  `SEARCHGIRL_MOTORES_FLOJOS`.
+- **Bing web queda apagado** (`searxng/settings.yml`): traía resultados sin relación con la búsqueda.
+  Hay que pegar el cambio en el `settings.yml` del servidor.
+
 ## [0.10.3] — 2026-12-23
 
 ### Cambiado
