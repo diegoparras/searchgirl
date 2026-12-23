@@ -194,10 +194,16 @@ func (s *Service) traducirTanda(ctx context.Context, rs []searx.Result, idioma I
 	return true
 }
 
-// mezclar intercala los de afuera con la base sin repetir dirección (gana
-// la base; entre idiomas, el primero). La base conserva su orden (puede
-// venir de orden=familias o modelo); los de afuera entran según el puntaje
-// de SearXNG, como en una mezcla de dos filas ordenadas. Renumera.
+// baseIntacta es cuántos resultados de la búsqueda de siempre quedan arriba
+// antes de que entre el primero de afuera: el banco mostró que intercalados
+// desde el puesto 1 empujan hacia abajo lo que se buscaba.
+const baseIntacta = 10
+
+// mezclar suma los de afuera a la base sin repetir dirección (gana la base;
+// entre idiomas, el primero). Los primeros baseIntacta de la base no se
+// mueven; desde ahí los de afuera entran según el puntaje de SearXNG, como
+// en una mezcla de dos filas ordenadas. La base conserva su orden (puede
+// venir de orden=familias o modelo). Renumera.
 func mezclar(base, afuera []searx.Result) []searx.Result {
 	visto := map[string]bool{}
 	for _, r := range base {
@@ -215,7 +221,7 @@ func mezclar(base, afuera []searx.Result) []searx.Result {
 	out := make([]searx.Result, 0, len(base)+len(nuevos))
 	i, j := 0, 0
 	for i < len(base) || j < len(nuevos) {
-		if j >= len(nuevos) || (i < len(base) && base[i].Score >= nuevos[j].Score) {
+		if j >= len(nuevos) || (i < len(base) && (i < baseIntacta || base[i].Score >= nuevos[j].Score)) {
 			out = append(out, base[i])
 			i++
 		} else {

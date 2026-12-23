@@ -87,8 +87,10 @@ sirve para medirlo (`searchgirl eval -orden modelo`).
 
 **Buscar en el mundo** (`mundo`, también en la herramienta `search` del MCP): traduce la búsqueda
 a otros idiomas, la hace con los motores de cada idioma (360search en chino, Yandex en ruso,
-Naver en coreano) y devuelve lo que encuentra con el título traducido al castellano, mezclado
-con lo de siempre según el puntaje de SearXNG. El resumen queda en su idioma.
+Naver en coreano) y devuelve lo que encuentra con el título traducido al castellano, después de
+los primeros 10 de siempre, que no se mueven. Desde el puesto 11 se intercala con el resto según
+el puntaje de SearXNG. El resumen queda en su idioma. En el MCP, con `mundo` vuelven 20
+resultados de fábrica en vez de 10.
 
 - `mundo=zh,en`: códigos separados por coma (`en`, `zh`, `ru`, `ko`, `ja`, `cs`, `de`, `fr`,
   `pt`, `it`); `mundo=1`: la lista de fábrica (`SEARCHGIRL_MUNDO_IDIOMAS`, `en,zh,ru,ko`). Un
@@ -168,7 +170,7 @@ LLM_MODEL=qwen2.5:7b
 | `SEARCHGIRL_MOTORES_IDIOMA` | `zh:baidu,sogou,360search,quark;ru:yandex;ko:naver;cs:seznam` | Motores de un idioma: sólo entran cuando la búsqueda está en ese idioma (`zh-CN` cuenta como `zh`), así no meten ruido en las búsquedas en castellano. Un cliente que los pide por `engines` los usa igual. `-` = sin filtro |
 | `SEARCHGIRL_FAMILIAS` | `google:google,startpage;bing:bing,duckduckgo,yahoo;brave:brave,braveapi` | Motores que comparten índice: con `orden=familias` cuentan un solo voto. Un nombre cubre sus variantes (`google` cubre `google cse`, `brave` cubre `brave.news`); un motor que no figura es su propia familia. Reemplaza entera a la de fábrica. `-` = cada motor solo |
 | `SEARCHGIRL_ORDEN_TIMEOUT` | `30s` | Lo más que se espera al modelo con `orden=modelo`. `0` = sin límite |
-| `SEARCHGIRL_MUNDO_IDIOMAS` | `en,zh,ru,ko` | Idiomas de `mundo=1` y los que la página trae marcados la primera vez |
+| `SEARCHGIRL_MUNDO_IDIOMAS` | `en,zh,ru,ko` | Idiomas de `mundo=1`. En la página no viene ninguno marcado: se eligen en "Mundo" |
 | `SEARCHGIRL_MUNDO_TIMEOUT` | `90s` | Lo más que espera todo el mundo de una búsqueda (traducir, buscar en cada idioma, traducir de vuelta). Pasado eso devuelve lo que llegó y lo avisa. `0` = sin límite |
 | `SEARCHGIRL_RITMO` | `3s` | Como mucho una búsqueda a SearXNG cada tanto, para todos los clientes juntos; las que llegan de golpe esperan su turno en fila. Los motores bloquean una dirección que les manda ráfagas. Lo que sale de la caché no espera. `0` = sin ritmo |
 | `SEARCHGIRL_RITMO_ESPERA_MAX` | `60s` | Lo más que una búsqueda espera su turno; si la fila es más larga, la API responde 503 con `Retry-After` |

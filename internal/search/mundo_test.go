@@ -218,7 +218,7 @@ func TestMundoMezclaYMarca(t *testing.T) {
 	if d := u["https://dup.example/"]; d.Idioma != "" || len(resp.Results) != 4 {
 		t.Fatalf("la repetida tiene que quedar una sola vez y de la base: %+v (%d resultados)", d, len(resp.Results))
 	}
-	// Mezclados por puntaje: base 5, en 4, zh 3, repetida 1.
+	// La base no llega a 10: primero entera, después los de afuera por puntaje.
 	var orden []string
 	for i, r := range resp.Results {
 		orden = append(orden, r.URL)
@@ -226,7 +226,7 @@ func TestMundoMezclaYMarca(t *testing.T) {
 			t.Fatalf("rank %d en el puesto %d", r.Rank, i+1)
 		}
 	}
-	want := []string{"https://base.example/", "https://en.example/", "https://zh.example/", "https://dup.example/"}
+	want := []string{"https://base.example/", "https://dup.example/", "https://en.example/", "https://zh.example/"}
 	if !reflect.DeepEqual(orden, want) {
 		t.Fatalf("orden = %v", orden)
 	}
@@ -427,14 +427,42 @@ func TestSinMundoNoCambia(t *testing.T) {
 func TestMezclarRespetaElOrdenDeLaBase(t *testing.T) {
 	// La base viene reordenada (por ejemplo, orden=familias): 1 antes que 5.
 	base := []searx.Result{{URL: "a", Score: 1}, {URL: "b", Score: 5}}
-	afuera := []searx.Result{{URL: "z", Score: 3}, {URL: "a", Score: 9}}
-	var got []string
-	for _, r := range mezclar(base, afuera) {
-		got = append(got, r.URL)
-	}
-	if want := []string{"z", "a", "b"}; !reflect.DeepEqual(got, want) {
+	afuera := []searx.Result{{URL: "y", Score: 2}, {URL: "z", Score: 3}, {URL: "a", Score: 9}}
+	if got, want := urls(mezclar(base, afuera)), []string{"a", "b", "z", "y"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("mezclar = %v, quiero %v", got, want)
 	}
+}
+
+// Los primeros 10 de siempre no se mueven aunque lo de afuera puntúe más;
+// desde ahí se intercalan por puntaje.
+func TestMundoDespuesDeLos10DeBase(t *testing.T) {
+	var base []searx.Result
+	var want []string
+	for i := range 12 {
+		base = append(base, searx.Result{URL: fmt.Sprintf("b%d", i+1), Score: float64(12 - i)})
+	}
+	afuera := []searx.Result{{URL: "bajo", Score: 1.5}, {URL: "alto", Score: 99}}
+	for i := range 10 {
+		want = append(want, fmt.Sprintf("b%d", i+1))
+	}
+	want = append(want, "alto", "b11", "bajo", "b12")
+	out := mezclar(base, afuera)
+	if got := urls(out); !reflect.DeepEqual(got, want) {
+		t.Fatalf("mezclar = %v, quiero %v", got, want)
+	}
+	for i, r := range out {
+		if r.Rank != i+1 {
+			t.Fatalf("rank %d en el puesto %d", r.Rank, i+1)
+		}
+	}
+}
+
+func urls(rs []searx.Result) []string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.URL)
+	}
+	return out
 }
 
 // modeloQueEspera traduce los resultados recién cuando SearXNG recibió la

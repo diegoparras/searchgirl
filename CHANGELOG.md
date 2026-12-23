@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.10.2] — 2026-12-23
+
+### Cambiado
+- **Lo de afuera va después de los primeros 10 de siempre.** Con `mundo`, los resultados de otros
+  idiomas se intercalaban desde el puesto 1 y empujaban hacia abajo lo que se buscaba. Ahora los
+  primeros 10 no se mueven y lo de afuera entra desde el 11, en la API, el MCP y la página. En el
+  MCP, con `mundo` vuelven 20 resultados de fábrica en vez de 10.
+- **La página no trae ningún idioma marcado en "Mundo".** Venían los 4 de fábrica y cada búsqueda
+  mandaba 4 más a los mismos motores. Si ya habías elegido idiomas en ese navegador, se respetan.
+  `mundo=1` en la API sigue usando `SEARCHGIRL_MUNDO_IDIOMAS`.
+
+### Corregido
+- **Un rechazo de Mojeek ya no frena a otros motores** (`searxng/settings.yml`). SearXNG pausa la
+  red entera cuando un motor recibe un 403; Mojeek compartía la suya y los dejaba 3 minutos sin
+  responder. Ahora va sin `network`. Hay que pegar el cambio en el `settings.yml` del servidor.
+
 ## [0.10.1] — 2026-12-22
 
 ### Corregido

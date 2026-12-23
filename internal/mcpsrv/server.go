@@ -68,14 +68,7 @@ func New(svc *search.Service, opts Options) *mcp.Server {
 		if err != nil {
 			return errResult(err), nil, nil
 		}
-		max := in.MaxResults
-		if max <= 0 {
-			max = 10
-		}
-		if max > 30 {
-			max = 30
-		}
-		if len(resp.Results) > max {
+		if max := topeResultados(in); len(resp.Results) > max {
 			resp.Results = resp.Results[:max]
 		}
 		return textResult(renderSearch(resp)), resp, nil
@@ -147,12 +140,24 @@ type searchIn struct {
 	Language      string `json:"language,omitempty" jsonschema:"language code like es, en, de, or all; default is the instance default"`
 	TimeRange     string `json:"time_range,omitempty" jsonschema:"restrict results to day, week, month or year"`
 	SafeSearch    *int   `json:"safesearch,omitempty" jsonschema:"0 off, 1 moderate, 2 strict"`
-	MaxResults    int    `json:"max_results,omitempty" jsonschema:"max results to return; default 10, max 30"`
+	MaxResults    int    `json:"max_results,omitempty" jsonschema:"max results to return; default 10 (20 with mundo), max 30"`
 	Page          int    `json:"page,omitempty" jsonschema:"result page, starting at 1"`
 	NoGuardar     bool   `json:"no_guardar,omitempty" jsonschema:"true = do not keep this search in Searchgirl's memory (for personal searches)"`
-	Mundo         string `json:"mundo,omitempty" jsonschema:"search other languages too: comma-separated codes (en, zh, ru, ko, ja, cs, de, fr, pt, it) or 1 for the instance default; result titles are translated to Spanish (snippets stay in their language) and results are marked with their language; slower, page 1 only"`
+	Mundo         string `json:"mundo,omitempty" jsonschema:"search other languages too: comma-separated codes (en, zh, ru, ko, ja, cs, de, fr, pt, it) or 1 for the instance default; result titles are translated to Spanish (snippets stay in their language) and results are marked with their language and come after the first 10 usual results; slower, page 1 only"`
 	MundoOriginal bool   `json:"mundo_original,omitempty" jsonschema:"with mundo: return foreign results untranslated (faster)"`
 	Orden         string `json:"orden,omitempty" jsonschema:"result order: searxng, familias (one vote per index family) or modelo (the local model reorders the top 20; slower); default is the instance default"`
+}
+
+// topeResultados es cuántos resultados se devuelven. Con mundo son más de
+// fábrica, porque lo de afuera va después de los primeros 10 de siempre.
+func topeResultados(in searchIn) int {
+	switch {
+	case in.MaxResults > 0:
+		return min(in.MaxResults, 30)
+	case in.Mundo != "":
+		return 20
+	}
+	return 10
 }
 
 // renderSearch prints results as a compact numbered Markdown list — the shape

@@ -391,11 +391,10 @@ function nombreIdioma(cod) {
   return (config && config.mundo && config.mundo.nombres && config.mundo.nombres[cod]) || cod;
 }
 
-// Los idiomas marcados: los guardados en el navegador o, la primera vez,
-// la lista de fábrica de la instancia.
+// Los idiomas marcados: los guardados en el navegador. La primera vez,
+// ninguno: cada idioma es una búsqueda más a los mismos motores.
 function idiomasMundo() {
-  const guardado = localStorage.getItem("searchgirl.mundo");
-  const lista = guardado === null ? arr(config.mundo.idiomas) : guardado.split(",").filter(Boolean);
+  const lista = (localStorage.getItem("searchgirl.mundo") || "").split(",").filter(Boolean);
   return lista.filter((c) => config.mundo.nombres && config.mundo.nombres[c]);
 }
 
@@ -483,8 +482,8 @@ async function buscarMundo() {
   av.disabled = false;
 }
 
-// Intercala lo de afuera con la lista sin moverla de su orden: cada uno
-// entra según el puntaje de SearXNG, como hace el servidor.
+// Suma lo de afuera después de los primeros 10 de la lista, que no se
+// mueven; desde ahí cada uno entra según el puntaje, como hace el servidor.
 function sumarMundo() {
   if (!mundo.afuera.length) return;
   const vistas = new Set(mundo.base.map((r) => r.url));
@@ -492,7 +491,7 @@ function sumarMundo() {
   const out = [];
   let i = 0, j = 0;
   while (i < mundo.base.length || j < nuevos.length) {
-    if (j >= nuevos.length || (i < mundo.base.length && (mundo.base[i].score || 0) >= (nuevos[j].score || 0))) out.push(mundo.base[i++]);
+    if (j >= nuevos.length || (i < mundo.base.length && (i < 10 || (mundo.base[i].score || 0) >= (nuevos[j].score || 0)))) out.push(mundo.base[i++]);
     else out.push(nuevos[j++]);
   }
   mundo.base = out;
