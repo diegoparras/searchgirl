@@ -72,3 +72,20 @@ searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -orden fam
   idiomas. Son la línea de base de esa etapa.
 - Si un aceptable deja de existir (un sitio cambia de dominio), se corrige el
   banco en un commit propio, nunca junto con un cambio de motores.
+
+## Medir el mundo
+
+Los casos de tipo `mundo` buscan en castellano algo que está en un sitio de otro idioma (Baidu
+Baike, Zhihu, Taobao, Habr, Yandex Market, Naver). Son los que más dicen de buscar en el mundo.
+
+```
+searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -etiqueta mundo-no
+searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -mundo 1 -etiqueta mundo-si
+```
+
+- `-mundo` manda `mundo` en cada búsqueda: códigos de idioma separados por coma (`zh,en`) o `1`
+  para la lista de fábrica de esa Searchgirl. El reporte lo anota.
+- Con mundo cada búsqueda suma una por idioma (pasan por el ritmo) y dos pedidos al modelo; el
+  cliente del banco espera hasta 150 s por búsqueda.
+- Para comparar: los de tipo `mundo` tienen que mejorar en top 10, y los 56 de siempre no
+  tienen que empeorar en top 3 ni en MRR.

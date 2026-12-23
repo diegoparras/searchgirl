@@ -209,3 +209,33 @@ func TestRunEvalReporteAnotaOrden(t *testing.T) {
 		t.Fatalf("la salida no dice el tiempo:\n%s", out.String())
 	}
 }
+
+func TestRunEvalMundoInvalido(t *testing.T) {
+	var n int
+	url, banco, tok := servidorBanco(t, &n)
+	var out, errb bytes.Buffer
+	code := runEval([]string{"-base", url, "-token-file", tok, "-banco", banco, "-mundo", "chino"}, &out, &errb)
+	if code != 2 || !strings.Contains(errb.String(), "uso:") || n != 0 {
+		t.Fatalf("exit %d, búsquedas %d, stderr: %s", code, n, errb.String())
+	}
+}
+
+func TestRunEvalReporteAnotaMundo(t *testing.T) {
+	sinPausa(t)
+	var n int
+	url, banco, tok := servidorBanco(t, &n)
+	salida := t.TempDir()
+	var out, errb bytes.Buffer
+	code := runEval([]string{"-base", url, "-token-file", tok, "-banco", banco, "-salida", salida, "-etiqueta", "m", "-mundo", "1"}, &out, &errb)
+	if code != 0 {
+		t.Fatalf("exit %d, stderr: %s", code, errb.String())
+	}
+	files, _ := filepath.Glob(filepath.Join(salida, "*-m.json"))
+	if len(files) != 1 {
+		t.Fatalf("reportes = %v", files)
+	}
+	raw, _ := os.ReadFile(files[0])
+	if !strings.Contains(string(raw), `"mundo": "1"`) {
+		t.Fatalf("reporte sin mundo:\n%s", raw)
+	}
+}

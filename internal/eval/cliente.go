@@ -24,6 +24,8 @@ type Opciones struct {
 	Solo    bool
 	// Orden, si no está vacío, va como orden (searxng, familias o modelo).
 	Orden string
+	// Mundo, si no está vacío, va como mundo (códigos de idioma o 1).
+	Mundo string
 }
 
 // Buscar corre un caso contra la API de una Searchgirl. Si la fila del ritmo
@@ -39,6 +41,9 @@ func Buscar(ctx context.Context, hc *http.Client, base, token string, c Caso, op
 	}
 	if op.Orden != "" {
 		q.Set("orden", op.Orden)
+	}
+	if op.Mundo != "" {
+		q.Set("mundo", op.Mundo)
 	}
 	if c.Categoria != "" {
 		q.Set("category", c.Categoria)

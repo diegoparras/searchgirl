@@ -97,3 +97,12 @@ func TestBuscarMandaOrden(t *testing.T) {
 		t.Fatalf("sin Orden: pedido = %v", got)
 	}
 }
+
+func TestBuscarMandaMundo(t *testing.T) {
+	if got := pedidoDelBanco(t, Opciones{Mundo: "zh,en"}); got.Get("mundo") != "zh,en" {
+		t.Fatalf("mundo = %q, quiero zh,en", got.Get("mundo"))
+	}
+	if got := pedidoDelBanco(t, Opciones{}); got.Has("mundo") {
+		t.Fatalf("sin Mundo: pedido = %v", got)
+	}
+}

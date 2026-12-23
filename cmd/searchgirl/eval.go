@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ type reporte struct {
 	Solo     bool                 `json:"solo,omitempty"`
 	Tipos    []string             `json:"tipos,omitempty"`
 	Orden    string               `json:"orden,omitempty"`
+	Mundo    string               `json:"mundo,omitempty"`
 	Resumen  eval.Resumen         `json:"resumen"`
 	Casos    []eval.ResultadoCaso `json:"casos"`
 }
@@ -50,6 +52,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	motoresF := fs.String("motores", "", "motores a consultar, separados por coma (van como engines)")
 	solo := fs.Bool("solo", false, "con -motores: consultar sólo esos motores, sin los de la categoría")
 	tiposF := fs.String("tipos", "", "correr sólo los casos de estos tipos, separados por coma")
+	mundo := fs.String("mundo", "", "buscar también en otros idiomas: códigos separados por coma (zh,en) o 1 para la lista de fábrica")
 	orden := fs.String("orden", "", "orden que pide el banco: searxng, familias o modelo (vacío = el de fábrica de la Searchgirl)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -57,8 +60,8 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	motores := lista(*motoresF)
 	tipos := lista(*tiposF)
 	bu, err := url.Parse(*base)
-	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) || !ordenValido(*orden) {
-		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2] [-orden searxng|familias|modelo]")
+	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) || !ordenValido(*orden) || !mundoValido.MatchString(*mundo) {
+		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2] [-orden searxng|familias|modelo] [-mundo zh,en|1]")
 		return 2
 	}
 	tok, err := os.ReadFile(*tokenFile)
@@ -94,7 +97,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		}
 		casos = elegidos
 	}
-	op := eval.Opciones{Motores: motores, Solo: *solo, Orden: *orden}
+	op := eval.Opciones{Motores: motores, Solo: *solo, Orden: *orden, Mundo: *mundo}
 
 	hc := &http.Client{Timeout: 150 * time.Second} // el mundo puede tardar hasta 90 s
 	ctx := context.Background()
@@ -161,6 +164,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		Solo:     *solo,
 		Tipos:    tipos,
 		Orden:    *orden,
+		Mundo:    *mundo,
 		Resumen:  res,
 		Casos:    rs,
 	}
@@ -177,6 +181,10 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(stdout, "\nreporte:", path)
 	return 0
 }
+
+// mundoValido acepta vacío, 1 o códigos de dos letras separados por coma.
+// Que el código exista lo dice la API.
+var mundoValido = regexp.MustCompile(`^(|1|[a-z]{2}(,[a-z]{2})*)$`)
 
 // ordenValido acepta vacío (el de fábrica) o uno de los órdenes de la API.
 func ordenValido(o string) bool {
