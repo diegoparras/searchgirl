@@ -26,6 +26,9 @@ type Opciones struct {
 	Orden string
 	// Mundo, si no está vacío, va como mundo (códigos de idioma o 1).
 	Mundo string
+	// SoloMundo pide sólo lo de afuera (solo_mundo=1): en la lista completa
+	// va después de los primeros 10 y el top 10 no lo ve nunca.
+	SoloMundo bool
 }
 
 // Buscar corre un caso contra la API de una Searchgirl. Si la fila del ritmo
@@ -44,6 +47,9 @@ func Buscar(ctx context.Context, hc *http.Client, base, token string, c Caso, op
 	}
 	if op.Mundo != "" {
 		q.Set("mundo", op.Mundo)
+		if op.SoloMundo {
+			q.Set("solo_mundo", "1")
+		}
 	}
 	if c.Categoria != "" {
 		q.Set("category", c.Categoria)

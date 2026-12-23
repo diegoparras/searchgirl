@@ -57,6 +57,11 @@ type ResultadoCaso struct {
 	Error          string   `json:"error,omitempty"`
 	// Ms es lo que tardó la búsqueda, medido en el banco (sin la pausa).
 	Ms int64 `json:"ms,omitempty"`
+	// Devueltos, Fallaron y AvisoMundo dicen si la medición vale: un caso sin
+	// acierto con motores caídos no es una mala respuesta del buscador.
+	Devueltos  int      `json:"devueltos"`
+	Fallaron   []string `json:"fallaron,omitempty"`
+	AvisoMundo string   `json:"aviso_mundo,omitempty"`
 }
 
 // Medir busca el primer aceptable en la respuesta.
@@ -65,6 +70,9 @@ func Medir(c Caso, resp *searx.Response) ResultadoCaso {
 	if resp == nil {
 		return out
 	}
+	out.Devueltos = len(resp.Results)
+	out.Fallaron = resp.Meta.EnginesFailed
+	out.AvisoMundo = resp.Meta.AvisoMundo
 	for i, r := range resp.Results {
 		if EsAceptable(r.URL, c.Aceptables) {
 			out.Puesto = i + 1

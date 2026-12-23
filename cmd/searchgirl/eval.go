@@ -22,18 +22,19 @@ import (
 // reporte es lo que queda escrito de cada corrida del banco. base_host es
 // sólo el host: ni esquema, ni ruta, ni token.
 type reporte struct {
-	Fecha    string               `json:"fecha"`
-	Etiqueta string               `json:"etiqueta"`
-	BaseHost string               `json:"base_host"`
-	Version  string               `json:"version"`
-	Pausa    string               `json:"pausa"`
-	Motores  []string             `json:"motores,omitempty"`
-	Solo     bool                 `json:"solo,omitempty"`
-	Tipos    []string             `json:"tipos,omitempty"`
-	Orden    string               `json:"orden,omitempty"`
-	Mundo    string               `json:"mundo,omitempty"`
-	Resumen  eval.Resumen         `json:"resumen"`
-	Casos    []eval.ResultadoCaso `json:"casos"`
+	Fecha     string               `json:"fecha"`
+	Etiqueta  string               `json:"etiqueta"`
+	BaseHost  string               `json:"base_host"`
+	Version   string               `json:"version"`
+	Pausa     string               `json:"pausa"`
+	Motores   []string             `json:"motores,omitempty"`
+	Solo      bool                 `json:"solo,omitempty"`
+	Tipos     []string             `json:"tipos,omitempty"`
+	Orden     string               `json:"orden,omitempty"`
+	Mundo     string               `json:"mundo,omitempty"`
+	SoloMundo bool                 `json:"solo_mundo,omitempty"`
+	Resumen   eval.Resumen         `json:"resumen"`
+	Casos     []eval.ResultadoCaso `json:"casos"`
 }
 
 // dormir es la espera entre búsquedas; los tests la reemplazan.
@@ -53,6 +54,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	solo := fs.Bool("solo", false, "con -motores: consultar sólo esos motores, sin los de la categoría")
 	tiposF := fs.String("tipos", "", "correr sólo los casos de estos tipos, separados por coma")
 	mundo := fs.String("mundo", "", "buscar también en otros idiomas: códigos separados por coma (zh,en) o 1 para la lista de fábrica")
+	soloMundo := fs.Bool("solo-mundo", false, "con -mundo: medir sólo lo de afuera, sin la búsqueda de siempre")
 	orden := fs.String("orden", "", "orden que pide el banco: searxng, familias o modelo (vacío = el de fábrica de la Searchgirl)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -60,8 +62,8 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 	motores := lista(*motoresF)
 	tipos := lista(*tiposF)
 	bu, err := url.Parse(*base)
-	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) || !ordenValido(*orden) || !mundoValido.MatchString(*mundo) {
-		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2] [-orden searxng|familias|modelo] [-mundo zh,en|1]")
+	if *base == "" || *tokenFile == "" || err != nil || bu.Host == "" || (*solo && len(motores) == 0) || (*soloMundo && *mundo == "") || !ordenValido(*orden) || !mundoValido.MatchString(*mundo) {
+		fmt.Fprintln(stderr, "uso: searchgirl eval -base https://tu-searchgirl -token-file ARCHIVO [-banco eval/banco.json] [-etiqueta medicion] [-salida eval/resultados] [-pausa 20s] [-motores a,b [-solo]] [-tipos t1,t2] [-orden searxng|familias|modelo] [-mundo zh,en|1 [-solo-mundo]]")
 		return 2
 	}
 	tok, err := os.ReadFile(*tokenFile)
@@ -97,7 +99,7 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 		}
 		casos = elegidos
 	}
-	op := eval.Opciones{Motores: motores, Solo: *solo, Orden: *orden, Mundo: *mundo}
+	op := eval.Opciones{Motores: motores, Solo: *solo, Orden: *orden, Mundo: *mundo, SoloMundo: *soloMundo}
 
 	hc := &http.Client{Timeout: 150 * time.Second} // el mundo puede tardar hasta 90 s
 	ctx := context.Background()
@@ -155,18 +157,19 @@ func runEval(args []string, stdout, stderr io.Writer) int {
 
 	hoy := time.Now()
 	rep := reporte{
-		Fecha:    hoy.Format("2006-01-02"),
-		Etiqueta: *etiqueta,
-		BaseHost: bu.Host,
-		Version:  version,
-		Pausa:    pausa.String(),
-		Motores:  motores,
-		Solo:     *solo,
-		Tipos:    tipos,
-		Orden:    *orden,
-		Mundo:    *mundo,
-		Resumen:  res,
-		Casos:    rs,
+		Fecha:     hoy.Format("2006-01-02"),
+		Etiqueta:  *etiqueta,
+		BaseHost:  bu.Host,
+		Version:   version,
+		Pausa:     pausa.String(),
+		Motores:   motores,
+		Solo:      *solo,
+		Tipos:     tipos,
+		Orden:     *orden,
+		Mundo:     *mundo,
+		SoloMundo: *soloMundo,
+		Resumen:   res,
+		Casos:     rs,
 	}
 	if err := os.MkdirAll(*salida, 0o755); err != nil {
 		fmt.Fprintln(stderr, "searchgirl eval:", err)

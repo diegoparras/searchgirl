@@ -239,3 +239,30 @@ func TestRunEvalReporteAnotaMundo(t *testing.T) {
 		t.Fatalf("reporte sin mundo:\n%s", raw)
 	}
 }
+
+func TestRunEvalSoloMundoSinMundo(t *testing.T) {
+	var n int
+	url, banco, tok := servidorBanco(t, &n)
+	var out, errb bytes.Buffer
+	code := runEval([]string{"-base", url, "-token-file", tok, "-banco", banco, "-solo-mundo"}, &out, &errb)
+	if code != 2 || !strings.Contains(errb.String(), "uso:") || !strings.Contains(errb.String(), "-solo-mundo") || n != 0 {
+		t.Fatalf("exit %d, búsquedas %d, stderr: %s", code, n, errb.String())
+	}
+}
+
+func TestRunEvalReporteAnotaSoloMundo(t *testing.T) {
+	sinPausa(t)
+	var n int
+	url, banco, tok := servidorBanco(t, &n)
+	salida := t.TempDir()
+	var out, errb bytes.Buffer
+	code := runEval([]string{"-base", url, "-token-file", tok, "-banco", banco, "-salida", salida, "-etiqueta", "sm", "-mundo", "1", "-solo-mundo"}, &out, &errb)
+	files, _ := filepath.Glob(filepath.Join(salida, "*-sm.json"))
+	if code != 0 || len(files) != 1 {
+		t.Fatalf("exit %d, reportes %v, stderr: %s", code, files, errb.String())
+	}
+	raw, _ := os.ReadFile(files[0])
+	if !strings.Contains(string(raw), `"solo_mundo": true`) {
+		t.Fatalf("reporte sin solo_mundo:\n%s", raw)
+	}
+}

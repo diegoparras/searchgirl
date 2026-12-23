@@ -121,3 +121,14 @@ func TestResumirTiempos(t *testing.T) {
 		t.Fatalf("promedio %d, máximo %d, con aviso %d; quiero 200, 300 y 1", got.MsPromedio, got.MsMax, got.ConAvisoOrden)
 	}
 }
+
+// Sin esto, una corrida con SearXNG caído parece una mala medición.
+func TestMedirAnotaAvisos(t *testing.T) {
+	r := res("https://a.com")
+	r.Meta.AvisoMundo = "chino: falló la búsqueda"
+	r.Meta.EnginesFailed = []string{"yandex"}
+	got := Medir(Caso{ID: "x", Aceptables: []string{"b.com"}}, r)
+	if got.AvisoMundo != "chino: falló la búsqueda" || len(got.Fallaron) != 1 || got.Fallaron[0] != "yandex" || got.Devueltos != 1 {
+		t.Fatalf("Medir = %+v", got)
+	}
+}

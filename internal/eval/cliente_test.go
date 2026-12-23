@@ -106,3 +106,12 @@ func TestBuscarMandaMundo(t *testing.T) {
 		t.Fatalf("sin Mundo: pedido = %v", got)
 	}
 }
+
+func TestBuscarMandaSoloMundo(t *testing.T) {
+	if got := pedidoDelBanco(t, Opciones{Mundo: "zh", SoloMundo: true}); got.Get("mundo") != "zh" || got.Get("solo_mundo") != "1" {
+		t.Fatalf("pedido = %v", got)
+	}
+	if got := pedidoDelBanco(t, Opciones{Mundo: "zh"}); got.Has("solo_mundo") {
+		t.Fatalf("sin SoloMundo: pedido = %v", got)
+	}
+}

@@ -81,11 +81,15 @@ Baike, Zhihu, Taobao, Habr, Yandex Market, Naver). Son los que más dicen de bus
 ```
 searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -etiqueta mundo-no
 searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -mundo 1 -etiqueta mundo-si
+searchgirl eval -base https://tu-searchgirl -token-file ~/banco.token -mundo 1 -solo-mundo -tipos mundo -pausa 60s -etiqueta mundo-solo
 ```
 
 - `-mundo` manda `mundo` en cada búsqueda: códigos de idioma separados por coma (`zh,en`) o `1`
   para la lista de fábrica de esa Searchgirl. El reporte lo anota.
 - Con mundo cada búsqueda suma una por idioma (pasan por el ritmo) y dos pedidos al modelo; el
   cliente del banco espera hasta 150 s por búsqueda.
-- Para comparar: los de tipo `mundo` tienen que mejorar en top 10, y los 56 de siempre no
-  tienen que empeorar en top 3 ni en MRR.
+- `-solo-mundo` mide sólo lo de afuera. Hace falta para los casos `mundo`: en la lista completa lo
+  de afuera va después de los primeros 10, así que el top 10 no lo ve nunca.
+- Con pausa larga: los 70 casos con `-mundo 1` y 20 s de pausa voltearon a SearXNG.
+- Para comparar: los de tipo `mundo` con `-solo-mundo` tienen que acertar más que sin mundo, y los
+  de siempre no tienen que empeorar en top 3 ni en MRR.
