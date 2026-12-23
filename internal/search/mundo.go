@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/diegoparras/searchgirl/internal/searx"
@@ -55,9 +56,13 @@ func (s *Service) buscarMundo(ctx context.Context, q Query, idiomas []Idioma, ba
 	}
 	prot := protegidas(q.Query)
 
-	var afuera []searx.Result
+	// Cada idioma se traduce mientras se busca el siguiente: buscar pasa
+	// por el ritmo y traducir por el modelo, y no se esperan entre sí.
+	tandas := make([][]searx.Result, len(pedir))
+	fallas := make([]bool, len(pedir))
+	var wg sync.WaitGroup
 	var consultados []string
-	for _, idioma := range pedir {
+	for n, idioma := range pedir {
 		t, ok := trad[idioma.Codigo]
 		if !ok {
 			avisos = append(avisos, idioma.Nombre+": no se pudo traducir la búsqueda")
@@ -89,12 +94,22 @@ func (s *Service) buscarMundo(ctx context.Context, q Query, idiomas []Idioma, ba
 		for k := range rs {
 			rs[k].Idioma = idioma.Codigo
 		}
+		tandas[n] = rs
 		if !q.MundoOriginal && len(rs) > 0 {
-			if !s.traducirResultados(ctx, rs, idioma) {
-				avisos = append(avisos, idioma.Nombre+": no se pudieron traducir los resultados")
-			}
+			wg.Add(1)
+			go func(n int, idioma Idioma) {
+				defer wg.Done()
+				fallas[n] = !s.traducirResultados(ctx, tandas[n], idioma)
+			}(n, idioma)
 		}
-		afuera = append(afuera, rs...)
+	}
+	wg.Wait()
+	var afuera []searx.Result
+	for n, idioma := range pedir {
+		if fallas[n] {
+			avisos = append(avisos, idioma.Nombre+": no se pudieron traducir los resultados")
+		}
+		afuera = append(afuera, tandas[n]...)
 	}
 
 	antes := len(resp.Results)

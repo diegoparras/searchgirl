@@ -101,7 +101,9 @@ func leerTraducciones(respuesta string, idiomas []Idioma) map[string]string {
 		if !ok {
 			continue
 		}
-		cod = strings.ToLower(sinComillas(cod))
+		// "zh (chino)": el modelo puede repetir la forma de la lista.
+		cod, _, _ = strings.Cut(strings.TrimSpace(cod), " ")
+		cod = strings.ToLower(sinComillas(strings.TrimSuffix(cod, "(")))
 		txt = sinComillas(txt)
 		if !pedido[cod] || txt == "" {
 			continue

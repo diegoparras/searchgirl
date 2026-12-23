@@ -100,3 +100,13 @@ func TestPromptTraducirResultadosRecorta(t *testing.T) {
 		t.Fatalf("pedido:\n%s", p)
 	}
 }
+
+// Un modelo chico repite la forma de la lista del pedido: "zh (chino): ...".
+func TestLeerTraduccionesConNombreDelIdioma(t *testing.T) {
+	idiomas, _ := ParseMundo("zh,ru", nil)
+	resp := "zh (chino): 铆钉包\nru (ruso) : сумка"
+	want := map[string]string{"zh": "铆钉包", "ru": "сумка"}
+	if got := leerTraducciones(resp, idiomas); !reflect.DeepEqual(got, want) {
+		t.Fatalf("leerTraducciones = %q, quiero %q", got, want)
+	}
+}

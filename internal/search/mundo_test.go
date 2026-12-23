@@ -344,3 +344,42 @@ func TestMezclarRespetaElOrdenDeLaBase(t *testing.T) {
 		t.Fatalf("mezclar = %v, quiero %v", got, want)
 	}
 }
+
+// modeloQueEspera traduce los resultados recién cuando SearXNG recibió la
+// búsqueda en inglés: si el mundo traduce un idioma antes de buscar el
+// siguiente, se traba hasta el tope.
+type modeloQueEspera struct {
+	modeloMundo
+	llegoEn chan struct{}
+}
+
+func (m *modeloQueEspera) Complete(ctx context.Context, prompt string) (string, error) {
+	if !strings.Contains(prompt, "Traducí esta búsqueda") {
+		select {
+		case <-m.llegoEn:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+	return m.modeloMundo.Complete(ctx, prompt)
+}
+
+func TestMundoTraduceMientrasBusca(t *testing.T) {
+	sx := nuevoSxMundo(t)
+	m := &modeloQueEspera{modeloMundo: modeloMundo{busqueda: "zh: 铆钉包\nen: bag"}, llegoEn: make(chan struct{})}
+	var una sync.Once
+	sx.alPedido = func(lang string) {
+		if lang == "en" {
+			una.Do(func() { close(m.llegoEn) })
+		}
+	}
+	s := servicioMundo(sx.URL, m)
+	s.MundoTimeout = time.Second
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh,en"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Meta.AvisoMundo != "" || porURL(resp.Results)["https://zh.example/"].TituloOriginal == "" {
+		t.Fatalf("aviso %q; zh = %+v", resp.Meta.AvisoMundo, porURL(resp.Results)["https://zh.example/"])
+	}
+}
