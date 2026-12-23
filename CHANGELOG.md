@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.10.3] — 2026-12-23
+
+### Cambiado
+- **`mundo=1` busca afuera sólo en inglés.** Antes eran inglés, chino, ruso y coreano. En los 6 casos
+  del banco, con inglés solo se encuentra lo mismo (6 de 6) en 27 s en vez de 88 s, y sin títulos a
+  medio traducir. La búsqueda de siempre, en castellano, no cambia. Los otros idiomas se piden igual
+  que antes (`mundo=en,zh`, o en "Mundo" en la página); para cambiar la lista de fábrica,
+  `SEARCHGIRL_MUNDO_IDIOMAS`.
+
+### Agregado
+- **El banco mide sólo lo de afuera** (`searchgirl eval -mundo … -solo-mundo`), y el reporte anota
+  cuántos resultados volvieron, qué motores fallaron y el aviso del mundo. Con `-solo-mundo` los
+  motores que fallan afuera todavía no se anotan.
+
 ## [0.10.2] — 2026-12-23
 
 ### Cambiado

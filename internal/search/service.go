@@ -100,7 +100,7 @@ type Service struct {
 //	SEARCHGIRL_MOTORES_PRIVADOS  motores con token que nunca van a la memoria (default braveapi)
 //	SEARCHGIRL_MOTORES_IDIOMA    motores que sólo entran con búsquedas en su idioma ("zh:baidu,sogou;ru:yandex"; "-" = ninguno)
 //	SEARCHGIRL_FAMILIAS          motores que comparten índice ("bing:bing,duckduckgo,yahoo;..."; "-" = cada motor solo)
-//	SEARCHGIRL_MUNDO_IDIOMAS     idiomas de mundo=1 (default "en,zh,ru,ko")
+//	SEARCHGIRL_MUNDO_IDIOMAS     idiomas de mundo=1 (default "en")
 //	SEARCHGIRL_MUNDO_TIMEOUT     lo más que espera el mundo de una búsqueda (default 90s; 0 = sin límite)
 //	SEARCHGIRL_ORDEN_TIMEOUT     lo más que se espera al modelo con orden=modelo (default 30s; 0 = sin límite)
 //	SEARCHGIRL_RITMO             como mucho una búsqueda a SearXNG cada tanto (default 3s; 0 = sin ritmo)

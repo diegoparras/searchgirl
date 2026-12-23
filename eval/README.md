@@ -100,6 +100,6 @@ Medido el 2026-12-23 con la 0.10.2, los 6 casos `mundo`:
 |---|---|---|---|
 | sin mundo | 2 | 3 | 1,4 s |
 | sólo lo de afuera, `en` | 6 | 6 | 26,7 s |
-| sólo lo de afuera, `1` (`en,zh,ru,ko`) | 5 | 6 | 88,4 s |
+| sólo lo de afuera, `en,zh,ru,ko` | 5 | 6 | 88,4 s |
 
-Son pocos casos, y todos nombran el sitio que buscan. El acierto mira sólo el dominio.
+Por eso desde la 0.10.3 `mundo=1` es sólo inglés. Son pocos casos, y todos nombran el sitio que buscan. El acierto mira sólo el dominio.

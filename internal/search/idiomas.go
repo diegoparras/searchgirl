@@ -26,8 +26,9 @@ var IdiomasMundo = []Idioma{
 	{"it", "italiano", "it"},
 }
 
-// DefaultMundoIdiomas es la lista de fábrica de mundo=1.
-const DefaultMundoIdiomas = "en,zh,ru,ko"
+// DefaultMundoIdiomas es la lista de fábrica de mundo=1. Sólo inglés: en el
+// banco acierta lo mismo que con zh, ru y ko sumados, en un tercio del tiempo.
+const DefaultMundoIdiomas = "en"
 
 func idiomaDe(codigo string) (Idioma, bool) {
 	for _, i := range IdiomasMundo {

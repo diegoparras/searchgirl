@@ -36,6 +36,18 @@ func TestParseMundo(t *testing.T) {
 	}
 }
 
+// Con inglés solo el banco acertó los 6 casos; los otros idiomas se piden aparte.
+func TestMundoDeFabricaEsSoloIngles(t *testing.T) {
+	t.Setenv("SEARCHGIRL_MUNDO_IDIOMAS", "")
+	if got := FromEnv().MundoIdiomas; !reflect.DeepEqual(got, []string{"en"}) {
+		t.Fatalf("de fábrica = %v, quiero [en]", got)
+	}
+	t.Setenv("SEARCHGIRL_MUNDO_IDIOMAS", "en,zh")
+	if got := FromEnv().MundoIdiomas; !reflect.DeepEqual(got, []string{"en", "zh"}) {
+		t.Fatalf("con la variable = %v, quiero [en zh]", got)
+	}
+}
+
 func TestProtegidas(t *testing.T) {
 	for _, c := range []struct {
 		consulta string
