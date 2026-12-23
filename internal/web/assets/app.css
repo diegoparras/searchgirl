@@ -136,6 +136,27 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 24px 72px; }
 .skel { animation: sk-pulse 1.2s ease-in-out infinite; }
 
 /* pie de resultados: atribución */
+/* Buscar en el mundo */
+.mundo { position: relative; font-size: 12.5px; }
+.mundo summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-2); }
+.mundo summary::-webkit-details-marker { display: none; }
+.mundo summary:focus-visible { outline: none; box-shadow: var(--ring); }
+.mundo[open] summary, .mundo.activo summary { color: var(--accent); border-color: var(--accent); }
+.mundo-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 200px; max-width: calc(100vw - 24px);
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 10px 12px; display: grid; gap: 6px; }
+.mundo-pop .mundo-nota { color: var(--muted); font-size: 11.5px; line-height: 1.45; margin: 0 0 4px; }
+.mundo-pop label { display: flex; align-items: center; gap: 8px; color: var(--text); cursor: pointer; }
+.mundo-aviso { display: block; width: 100%; text-align: left; margin: 0 0 14px; padding: 10px 14px;
+  background: var(--card); color: var(--muted-2); border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: 13px; cursor: default; }
+.mundo-aviso.listo { color: var(--accent); border-color: var(--accent); cursor: pointer; }
+.mundo-aviso.listo:hover { background: var(--accent); color: var(--on-accent); }
+.mundo-aviso:focus-visible { outline: none; box-shadow: var(--ring); }
+.rit-idioma { font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 0 6px; }
+.rit-orig { color: var(--muted); font-size: 12.5px; margin: 2px 0 4px; overflow-wrap: anywhere; }
+
 .rfoot { color: var(--muted); font-size: 12px; margin-top: 36px; padding-top: 14px;
   border-top: 1px solid var(--hairline); }
 .rfoot a { color: inherit; }

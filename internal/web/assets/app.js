@@ -11,6 +11,9 @@ const CATS = [
 ];
 
 const state = { q: "", category: "general", language: "", timeRange: "", safe: "0", page: 1, loading: false };
+// Buscar en el mundo: la lista que se ve, lo que llegó de afuera y el número
+// de búsqueda (una respuesta de una búsqueda vieja se descarta).
+const mundo = { base: [], afuera: [], seq: 0, foot: "" };
 let config = null;
 
 /* ---------- init ---------- */
@@ -46,6 +49,7 @@ async function init() {
   $("#langDefault").value = savedLang;
   $("#fLang").value = savedLang;
 
+  if (config.llm && config.llm.available && config.mundo) wireMundo();
   if (config.llm && config.llm.available) {
     $("#aiBtn").classList.remove("hidden");
     $("#aiBtn").addEventListener("click", runAnswer);
@@ -199,7 +203,7 @@ function writeURL() {
 async function runSearch(opts = {}) {
   const { append = false, push = true } = opts;
   if (!state.q || state.loading) return;
-  if (!append) state.page = 1;
+  if (!append) { state.page = 1; mundo.seq++; ocultarAvisoMundo(); }
   state.loading = true;
 
   showResults();
@@ -225,6 +229,7 @@ async function runSearch(opts = {}) {
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || "error " + r.status);
     render(data, append);
+    if (!append) buscarMundo();
   } catch (err) {
     if (!append) $("#rList").replaceChildren();
     const box = $("#rError");
@@ -258,6 +263,7 @@ function render(data, append) {
   // Blindaje: un shape inesperado en cualquier lista del backend no debe
   // tumbar toda la búsqueda (degradación elegante).
   const results = arr(data.results);
+  if (append) mundo.base.push(...results); else mundo.base = results.slice();
   for (const res of results) list.appendChild(grid ? cardOf(res) : itemOf(res));
 
   const none = !append && results.length === 0;
@@ -280,8 +286,17 @@ function itemOf(res) {
   const dom = el("div", "rit-dom");
   dom.append(el("span", "", res.domain || ""));
   if (res.engines && res.engines.length) dom.append(el("span", "eng", "· " + res.engines.join(", ")));
+  if (res.idioma) dom.append(el("span", "rit-idioma", nombreIdioma(res.idioma)));
   const a = el("a", "rit-tit", res.title || res.url);
   a.href = res.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  if (res.titulo_original) {
+    it.append(dom, a, el("p", "rit-orig", res.titulo_original));
+    const snip = el("p", "rit-snip");
+    if (res.published) snip.append(el("span", "rit-date", res.published));
+    snip.append(document.createTextNode(res.snippet || ""));
+    it.append(snip);
+    return it;
+  }
   const snip = el("p", "rit-snip");
   if (res.published) snip.append(el("span", "rit-date", res.published));
   snip.append(document.createTextNode(res.snippet || ""));
@@ -363,10 +378,129 @@ function renderFoot(data) {
   if (data.meta.engines_failed && data.meta.engines_failed.length) {
     parts.push(`sin respuesta: ${data.meta.engines_failed.join(", ")}`);
   }
+  if (data.meta.aviso_mundo) parts.push(`mundo: ${data.meta.aviso_mundo}`);
   foot.append(document.createTextNode(parts.join(" · ") + " · "));
   const a = el("a", "", "searxng.org");
   a.href = "https://searxng.org"; a.target = "_blank"; a.rel = "noopener noreferrer";
   foot.appendChild(a);
+}
+
+/* ---------- Buscar en el mundo ---------- */
+
+function nombreIdioma(cod) {
+  return (config && config.mundo && config.mundo.nombres && config.mundo.nombres[cod]) || cod;
+}
+
+// Los idiomas marcados: los guardados en el navegador o, la primera vez,
+// la lista de fábrica de la instancia.
+function idiomasMundo() {
+  const guardado = localStorage.getItem("searchgirl.mundo");
+  const lista = guardado === null ? arr(config.mundo.idiomas) : guardado.split(",").filter(Boolean);
+  return lista.filter((c) => config.mundo.nombres && config.mundo.nombres[c]);
+}
+
+function wireMundo() {
+  const pop = $("#mundoPop");
+  pop.replaceChildren(el("p", "mundo-nota", "La búsqueda se traduce a estos idiomas y lo que encuentra vuelve en castellano. Tarda más."));
+  const marcados = new Set(idiomasMundo());
+  const todos = Object.entries(config.mundo.nombres || {}).sort((a, b) => a[1].localeCompare(b[1], "es"));
+  for (const [cod, nombre] of todos) {
+    const lbl = el("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.value = cod; cb.checked = marcados.has(cod);
+    cb.addEventListener("change", () => {
+      const elegidos = [...pop.querySelectorAll("input:checked")].map((x) => x.value);
+      localStorage.setItem("searchgirl.mundo", elegidos.join(","));
+      pintarMundo();
+    });
+    lbl.append(cb, document.createTextNode(nombre));
+    pop.appendChild(lbl);
+  }
+  document.addEventListener("click", (e) => {
+    const sel = $("#mundoSel");
+    if (sel.open && !sel.contains(e.target)) sel.open = false;
+  });
+  $("#mundoAviso").addEventListener("click", sumarMundo);
+  pintarMundo();
+}
+
+function pintarMundo() {
+  const sel = $("#mundoSel");
+  sel.classList.toggle("hidden", state.category !== "general");
+  const cods = idiomasMundo();
+  sel.classList.toggle("activo", cods.length > 0);
+  $("#mundoResumen").textContent = cods.length ? "Mundo: " + cods.map(nombreIdioma).join(", ") : "Mundo";
+}
+
+function ocultarAvisoMundo() {
+  const av = $("#mundoAviso");
+  av.classList.add("hidden");
+  av.classList.remove("listo");
+  mundo.afuera = [];
+  mundo.foot = "";
+}
+
+// Segundo pedido, sólo con lo de afuera. La lista no se mueve hasta que se
+// toca el aviso.
+async function buscarMundo() {
+  if (!config || !config.mundo || !config.llm || !config.llm.available) return;
+  pintarMundo();
+  const cods = idiomasMundo();
+  if (state.category !== "general" || state.page !== 1 || !cods.length) return;
+  const seq = mundo.seq;
+  const av = $("#mundoAviso");
+  av.textContent = "Buscando también en " + cods.map(nombreIdioma).join(", ") + "…";
+  av.classList.remove("hidden", "listo");
+  av.disabled = true;
+  const p = new URLSearchParams({ q: state.q, category: state.category, safesearch: state.safe, page: "1", mundo: cods.join(","), solo_mundo: "1" });
+  if (state.language) p.set("language", state.language);
+  if (state.timeRange) p.set("time_range", state.timeRange);
+  let data = null;
+  try {
+    const r = await fetch("/api/search?" + p.toString());
+    data = await r.json();
+    if (!r.ok) throw new Error(data.error || "error " + r.status);
+  } catch (err) {
+    if (seq !== mundo.seq) return;
+    av.textContent = "No se pudo buscar en el mundo: " + err.message;
+    return;
+  }
+  if (seq !== mundo.seq) return;
+  const vistas = new Set(mundo.base.map((r) => r.url));
+  mundo.afuera = arr(data.results).filter((r) => !vistas.has(r.url));
+  const aviso = data.meta && data.meta.aviso_mundo;
+  if (aviso) {
+    const foot = $("#rFoot");
+    foot.insertBefore(document.createTextNode("mundo: " + aviso + " · "), foot.lastChild);
+  }
+  if (!mundo.afuera.length) {
+    av.textContent = "No llegó nada nuevo de afuera" + (aviso ? " (" + aviso + ")" : "") + ".";
+    return;
+  }
+  const n = mundo.afuera.length;
+  av.textContent = `Llegaron ${n} resultado${n === 1 ? "" : "s"} de afuera · tocá para sumarlos`;
+  av.classList.add("listo");
+  av.disabled = false;
+}
+
+// Intercala lo de afuera con la lista sin moverla de su orden: cada uno
+// entra según el puntaje de SearXNG, como hace el servidor.
+function sumarMundo() {
+  if (!mundo.afuera.length) return;
+  const vistas = new Set(mundo.base.map((r) => r.url));
+  const nuevos = mundo.afuera.filter((r) => !vistas.has(r.url)).sort((a, b) => (b.score || 0) - (a.score || 0));
+  const out = [];
+  let i = 0, j = 0;
+  while (i < mundo.base.length || j < nuevos.length) {
+    if (j >= nuevos.length || (i < mundo.base.length && (mundo.base[i].score || 0) >= (nuevos[j].score || 0))) out.push(mundo.base[i++]);
+    else out.push(nuevos[j++]);
+  }
+  mundo.base = out;
+  const list = $("#rList");
+  list.replaceChildren(...out.map(itemOf));
+  const stats = $("#rStats");
+  stats.textContent = stats.textContent.replace(/ resultados/, ` resultados · ${nuevos.length} de afuera`);
+  ocultarAvisoMundo();
 }
 
 /* ---------- Respuesta IA ---------- */

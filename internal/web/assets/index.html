@@ -113,6 +113,13 @@
         <option value="1">SafeSearch moderado</option>
         <option value="2">SafeSearch estricto</option>
       </select>
+      <details class="mundo hidden" id="mundoSel">
+        <summary title="Buscar también en otros idiomas: la búsqueda se traduce y los resultados vuelven en castellano">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+          <span id="mundoResumen">Mundo</span>
+        </summary>
+        <div class="mundo-pop" id="mundoPop"></div>
+      </details>
       <button type="button" class="ai-btn hidden" id="aiBtn" title="Sintetizar una respuesta con citas a partir de los resultados">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
         Respuesta IA
@@ -125,6 +132,7 @@
       <div class="rlist-col">
         <div class="ai-card hidden" id="aiCard"></div>
         <div class="corrections hidden" id="corrections"></div>
+        <button type="button" class="mundo-aviso hidden" id="mundoAviso"></button>
         <div id="rList" class="rlist" aria-live="polite"></div>
         <div class="rempty hidden" id="rEmpty">
           <p class="rempty-tit">Sin resultados</p>
