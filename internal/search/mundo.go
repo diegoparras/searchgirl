@@ -59,7 +59,8 @@ func (s *Service) buscarMundo(ctx context.Context, q Query, idiomas []Idioma, ba
 	// Cada idioma se traduce mientras se busca el siguiente: buscar pasa
 	// por el ritmo y traducir por el modelo, y no se esperan entre sí.
 	tandas := make([][]searx.Result, len(pedir))
-	fallas := make([]bool, len(pedir))
+	fallidas := make([]int, len(pedir))
+	totales := make([]int, len(pedir))
 	var wg sync.WaitGroup
 	var consultados []string
 	for n, idioma := range pedir {
@@ -99,15 +100,18 @@ func (s *Service) buscarMundo(ctx context.Context, q Query, idiomas []Idioma, ba
 			wg.Add(1)
 			go func(n int, idioma Idioma) {
 				defer wg.Done()
-				fallas[n] = !s.traducirResultados(ctx, tandas[n], idioma)
+				fallidas[n], totales[n] = s.traducirResultados(ctx, tandas[n], idioma)
 			}(n, idioma)
 		}
 	}
 	wg.Wait()
 	var afuera []searx.Result
 	for n, idioma := range pedir {
-		if fallas[n] {
+		switch {
+		case fallidas[n] > 0 && fallidas[n] == totales[n]:
 			avisos = append(avisos, idioma.Nombre+": no se pudieron traducir los resultados")
+		case fallidas[n] > 0:
+			avisos = append(avisos, idioma.Nombre+": algunos títulos quedaron sin traducir")
 		}
 		afuera = append(afuera, tandas[n]...)
 	}
@@ -140,36 +144,52 @@ func (s *Service) traducirBusqueda(ctx context.Context, consulta string, idiomas
 	return v.(map[string]string), nil
 }
 
-// traducirResultados pasa al castellano los títulos y resúmenes de un
-// idioma en un solo pedido; guarda el original. Un resultado que el modelo
-// no devolvió queda en su idioma. Devuelve false si el pedido falló entero.
-func (s *Service) traducirResultados(ctx context.Context, rs []searx.Result, idioma Idioma) bool {
+// tandaTitulos es cuántos títulos van en cada pedido al modelo: con más,
+// un modelo local chico no contesta antes del tope del cliente (60 s).
+const tandaTitulos = 10
+
+// traducirResultados pasa al castellano los títulos de un idioma, de a
+// tandaTitulos por pedido; guarda el título original y deja el resumen como
+// está. Cada tanda va por su lado: si una falla, las otras siguen. Devuelve
+// cuántas tandas fallaron y cuántas hubo.
+func (s *Service) traducirResultados(ctx context.Context, rs []searx.Result, idioma Idioma) (fallidas, total int) {
+	for ini := 0; ini < len(rs); ini += tandaTitulos {
+		fin := min(ini+tandaTitulos, len(rs))
+		total++
+		if !s.traducirTanda(ctx, rs[ini:fin], idioma) {
+			fallidas++
+		}
+	}
+	return fallidas, total
+}
+
+// traducirTanda traduce los títulos de una tanda en un solo pedido. Un
+// título que el modelo no devolvió queda en su idioma. Devuelve false si
+// el pedido falló entero.
+func (s *Service) traducirTanda(ctx context.Context, rs []searx.Result, idioma Idioma) bool {
 	h := sha256.New()
 	for _, r := range rs {
-		fmt.Fprintf(h, "%s\x00%s\x00%s\x00", r.URL, r.Title, r.Snippet)
+		fmt.Fprintf(h, "%s\x00%s\x00", r.URL, r.Title)
 	}
-	key := "r|" + idioma.Codigo + "|" + hex.EncodeToString(h.Sum(nil))
+	key := "t|" + idioma.Codigo + "|" + hex.EncodeToString(h.Sum(nil))
 	v, _, err := s.Traducciones.DoUnless(key, func() (any, error) {
-		r, err := s.Modelo.Complete(ctx, promptTraducirResultados(rs, idioma))
+		r, err := s.Modelo.Complete(ctx, promptTraducirTitulos(rs, idioma))
 		if err != nil {
 			return nil, err
 		}
-		return leerResultadosTraducidos(r, len(rs)), nil
-	}, func(v any) bool { return len(v.(map[int][2]string)) == 0 })
+		return leerTitulosTraducidos(r, len(rs)), nil
+	}, func(v any) bool { return len(v.(map[int]string)) == 0 })
 	if err != nil {
 		return false
 	}
-	trad := v.(map[int][2]string)
+	trad := v.(map[int]string)
 	if len(trad) == 0 {
 		return false
 	}
 	for k := range rs {
-		t, ok := trad[k+1]
-		if !ok {
-			continue
+		if t, ok := trad[k+1]; ok {
+			rs[k].TituloOriginal, rs[k].Title = rs[k].Title, t
 		}
-		rs[k].TituloOriginal, rs[k].ResumenOriginal = rs[k].Title, rs[k].Snippet
-		rs[k].Title, rs[k].Snippet = t[0], t[1]
 	}
 	return true
 }

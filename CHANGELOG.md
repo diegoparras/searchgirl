@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/1.1.0/); versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.10.1] — 2026-12-22
+
+### Corregido
+- **Buscar en el mundo traduce los títulos con el modelo local.** Con Ollama (qwen3-vl 4B), traducir
+  20 títulos con su resumen en un solo pedido pasaba el corte de 60 s y nada volvía traducido.
+  Ahora se traducen sólo los títulos, de a 10 por pedido; el resumen queda en su idioma. Si una
+  tanda falla, las otras siguen y `meta.aviso_mundo` dice "algunos títulos quedaron sin traducir".
+  Se saca `resumen_original` de la respuesta.
+
 ## [0.10.0] — 2026-12-22
 
 ### Agregado

@@ -115,15 +115,16 @@ func leerTraducciones(respuesta string, idiomas []Idioma) map[string]string {
 	return out
 }
 
-// promptTraducirResultados pide los títulos y resúmenes de un idioma en
-// castellano, una línea por resultado: "N. título ||| resumen".
-func promptTraducirResultados(rs []searx.Result, idioma Idioma) string {
+// promptTraducirTitulos pide en castellano los títulos de una tanda de
+// resultados, una línea por título: "N. título". El resumen no va: un
+// modelo local chico no llega a traducir títulos y resúmenes a tiempo.
+func promptTraducirTitulos(rs []searx.Result, idioma Idioma) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Traducí al castellano estos resultados de búsqueda, que están en %s.\n", idioma.Nombre)
+	fmt.Fprintf(&b, "Traducí al castellano estos títulos de resultados de búsqueda, que están en %s.\n", idioma.Nombre)
 	b.WriteString("No traduzcas marcas ni nombres propios.\n")
-	b.WriteString("Respondé sólo una línea por resultado, con el mismo número y la misma forma: número, punto, título, ||| y resumen. Sin otro texto.\n\n")
+	b.WriteString("Respondé sólo una línea por título, con el mismo número: número, punto y título. Sin otro texto.\n\n")
 	for i, r := range rs {
-		fmt.Fprintf(&b, "%d. %s ||| %s\n", i+1, unaLinea(r.Title), unaLinea(recortar(r.Snippet, 200)))
+		fmt.Fprintf(&b, "%d. %s\n", i+1, unaLinea(r.Title))
 	}
 	return b.String()
 }
@@ -133,10 +134,11 @@ func unaLinea(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 var numeroDeLinea = regexp.MustCompile(`^(\d+)\s*[.)]\s*(.*)$`)
 
-// leerResultadosTraducidos saca de la respuesta, por número de resultado
-// (1..n), el título y el resumen traducidos.
-func leerResultadosTraducidos(respuesta string, n int) map[int][2]string {
-	out := map[int][2]string{}
+// leerTitulosTraducidos saca de la respuesta, por número de título (1..n),
+// el título traducido. Si el modelo agrega un resumen tras "|||", se
+// descarta.
+func leerTitulosTraducidos(respuesta string, n int) map[int]string {
+	out := map[int]string{}
 	for _, l := range strings.Split(respuesta, "\n") {
 		m := numeroDeLinea.FindStringSubmatch(limpiarLinea(l))
 		if m == nil {
@@ -146,13 +148,12 @@ func leerResultadosTraducidos(respuesta string, n int) map[int][2]string {
 		if err != nil || i < 1 || i > n {
 			continue
 		}
-		tit, res, _ := strings.Cut(m[2], "|||")
-		tit, res = sinComillas(tit), sinComillas(res)
-		if tit == "" {
+		tit, _, _ := strings.Cut(m[2], "|||")
+		if tit = sinComillas(tit); tit == "" {
 			continue
 		}
 		if _, ya := out[i]; !ya {
-			out[i] = [2]string{tit, res}
+			out[i] = tit
 		}
 	}
 	return out

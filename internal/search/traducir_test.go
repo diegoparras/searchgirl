@@ -81,23 +81,23 @@ func TestPromptTraducirBusquedaNombraIdiomas(t *testing.T) {
 	}
 }
 
-func TestLeerResultadosTraducidos(t *testing.T) {
-	resp := "Listo:\n1. Bolso de cuero ||| Hecho a mano\n2) Cartera con tachas\n7. fuera ||| x"
-	want := map[int][2]string{1: {"Bolso de cuero", "Hecho a mano"}, 2: {"Cartera con tachas", ""}}
-	if got := leerResultadosTraducidos(resp, 2); !reflect.DeepEqual(got, want) {
-		t.Fatalf("leerResultadosTraducidos = %v, quiero %v", got, want)
+func TestLeerTitulosTraducidos(t *testing.T) {
+	// Si el modelo agrega un resumen por costumbre, se queda sólo el título.
+	resp := "Listo:\n1. Bolso de cuero\n2) Cartera con tachas ||| hecha a mano\n3.\n7. fuera"
+	want := map[int]string{1: "Bolso de cuero", 2: "Cartera con tachas"}
+	if got := leerTitulosTraducidos(resp, 3); !reflect.DeepEqual(got, want) {
+		t.Fatalf("leerTitulosTraducidos = %v, quiero %v", got, want)
 	}
 }
 
-func TestPromptTraducirResultadosRecorta(t *testing.T) {
+func TestPromptTraducirTitulosSinResumen(t *testing.T) {
 	zh, _ := idiomaDe("zh")
-	largo := strings.Repeat("长", 300)
-	p := promptTraducirResultados([]searx.Result{{Title: "铆钉包", Snippet: largo}}, zh)
-	if strings.Contains(p, largo) || !strings.Contains(p, strings.Repeat("长", 200)) {
-		t.Fatalf("el resumen no quedó recortado a 200:\n%s", p)
-	}
-	if !strings.Contains(p, "chino") || !strings.Contains(p, "1. 铆钉包 ||| ") {
+	p := promptTraducirTitulos([]searx.Result{{Title: "铆钉\n包", Snippet: "手工制作"}}, zh)
+	if !strings.Contains(p, "chino") || !strings.Contains(p, "1. 铆钉 包") {
 		t.Fatalf("pedido:\n%s", p)
+	}
+	if strings.Contains(p, "手工制作") || strings.Contains(p, "|||") {
+		t.Fatalf("el pedido no tiene que llevar el resumen:\n%s", p)
 	}
 }
 

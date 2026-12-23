@@ -299,7 +299,8 @@ ya están prendidos (`SEARCHGIRL_MOTORES_IDIOMA`). Sin modelo, la página no mue
 `ANTHROPIC_API_KEY`, cada búsqueda con mundo se paga.** Cada idioma suma una búsqueda al ritmo:
 con 4 idiomas y el ritmo de 3 s, la página ocupa unos 12 s de fila por búsqueda. Para cambiar
 los idiomas de fábrica: `SEARCHGIRL_MUNDO_IDIOMAS`; para el tope: `SEARCHGIRL_MUNDO_TIMEOUT`
-(menos que el corte del servidor, 120 s).
+(menos que el corte del servidor, 120 s). Con un modelo local chico y 4 idiomas, los títulos de
+afuera pueden tardar más de un minuto y algunos pueden quedar sin traducir: el aviso lo dice.
 
 ### Banco de prueba
 

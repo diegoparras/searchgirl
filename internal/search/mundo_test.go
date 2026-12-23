@@ -2,6 +2,8 @@ package search
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -63,11 +65,14 @@ func nuevoSxMundo(t *testing.T) *sxMundo {
 }
 
 // modeloMundo traduce la búsqueda con lo que diga busqueda y contesta los
-// pedidos de resultados con "N. Traducido N ||| Resumen N".
+// pedidos de títulos con "N. Traducido N". Anota cuántos títulos trajo el
+// pedido más largo; si el pedido dice fallaSi, falla.
 type modeloMundo struct {
-	busqueda  string
-	nBusqueda atomic.Int32
-	nResult   atomic.Int32
+	busqueda   string
+	fallaSi    string
+	nBusqueda  atomic.Int32
+	nResult    atomic.Int32
+	maxTitulos atomic.Int32
 }
 
 func (m *modeloMundo) Available() bool { return true }
@@ -78,11 +83,98 @@ func (m *modeloMundo) Complete(_ context.Context, prompt string) (string, error)
 		return m.busqueda, nil
 	}
 	m.nResult.Add(1)
+	n := int32(0)
+	for _, l := range strings.Split(prompt, "\n") {
+		if numeroDeLinea.MatchString(l) {
+			n++
+		}
+	}
+	for {
+		v := m.maxTitulos.Load()
+		if n <= v || m.maxTitulos.CompareAndSwap(v, n) {
+			break
+		}
+	}
+	if m.fallaSi != "" && strings.Contains(prompt, m.fallaSi) {
+		return "", errors.New("el modelo no contestó")
+	}
 	var b strings.Builder
 	for i := 1; i <= 20; i++ {
-		b.WriteString(strings.ReplaceAll("N. Traducido N ||| Resumen N\n", "N", strconv.Itoa(i)))
+		b.WriteString(strings.ReplaceAll("N. Traducido N\n", "N", strconv.Itoa(i)))
 	}
 	return b.String(), nil
+}
+
+// sxMuchos contesta n resultados en chino ("título 1".."título n") y nada
+// en los demás idiomas.
+func sxMuchos(t *testing.T, n int) *httptest.Server {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var rs []string
+		if r.FormValue("language") == "zh-CN" {
+			for i := 1; i <= n; i++ {
+				rs = append(rs, fmt.Sprintf(`{"url":"https://zh.example/%d","title":"título %d","content":"resumen %d","score":%d,"engines":["baidu"]}`, i, i, i, 100-i))
+			}
+		}
+		_, _ = w.Write([]byte(`{"query":"x","results":[` + strings.Join(rs, ",") + `]}`))
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func TestMundoTraduceTitulosDeA10(t *testing.T) {
+	m := &modeloMundo{busqueda: "zh: 铆钉包"}
+	s := servicioMundo(sxMuchos(t, 25).URL, m)
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh", SoloMundo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.nResult.Load() != 2 || m.maxTitulos.Load() != 10 {
+		t.Fatalf("pedidos de títulos %d, el más largo con %d; quiero 2 de 10", m.nResult.Load(), m.maxTitulos.Load())
+	}
+	if resp.Meta.AvisoMundo != "" || len(resp.Results) != 20 {
+		t.Fatalf("aviso %q, %d resultados", resp.Meta.AvisoMundo, len(resp.Results))
+	}
+	for _, r := range resp.Results {
+		if !strings.HasPrefix(r.Title, "Traducido ") || !strings.HasPrefix(r.TituloOriginal, "título ") {
+			t.Fatalf("título sin traducir: %+v", r)
+		}
+		// El resumen queda en su idioma: no hay original aparte.
+		if !strings.HasPrefix(r.Snippet, "resumen ") {
+			t.Fatalf("el resumen no tiene que cambiar: %+v", r)
+		}
+	}
+}
+
+func TestMundoUnaTandaFallaLaOtraSigue(t *testing.T) {
+	m := &modeloMundo{busqueda: "zh: 铆钉包", fallaSi: "título 11"}
+	s := servicioMundo(sxMuchos(t, 20).URL, m)
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh", SoloMundo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := porURL(resp.Results)
+	if r := u["https://zh.example/1"]; r.Title != "Traducido 1" {
+		t.Fatalf("la primera tanda tenía que traducirse: %+v", r)
+	}
+	if r := u["https://zh.example/11"]; r.Title != "título 11" || r.TituloOriginal != "" {
+		t.Fatalf("la segunda tanda tenía que quedar en su idioma: %+v", r)
+	}
+	if resp.Meta.AvisoMundo != "chino: algunos títulos quedaron sin traducir" {
+		t.Fatalf("aviso = %q", resp.Meta.AvisoMundo)
+	}
+}
+
+func TestMundoTodasLasTandasFallan(t *testing.T) {
+	m := &modeloMundo{busqueda: "zh: 铆钉包", fallaSi: "título"}
+	s := servicioMundo(sxMuchos(t, 20).URL, m)
+	resp, err := s.Search(context.Background(), Query{Query: "cartera", Mundo: "zh", SoloMundo: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Meta.AvisoMundo != "chino: no se pudieron traducir los resultados" || len(resp.Results) != 20 {
+		t.Fatalf("aviso %q, %d resultados", resp.Meta.AvisoMundo, len(resp.Results))
+	}
 }
 
 func servicioMundo(url string, m Modelo) *Service {
@@ -117,7 +209,7 @@ func TestMundoMezclaYMarca(t *testing.T) {
 	}
 	u := porURL(resp.Results)
 	zh, en := u["https://zh.example/"], u["https://en.example/"]
-	if zh.Idioma != "zh" || zh.Title != "Traducido 1" || zh.TituloOriginal != "铆钉包" || zh.ResumenOriginal != "手工" || zh.Snippet != "Resumen 1" {
+	if zh.Idioma != "zh" || zh.Title != "Traducido 1" || zh.TituloOriginal != "铆钉包" || zh.Snippet != "手工" {
 		t.Fatalf("zh = %+v", zh)
 	}
 	if en.Idioma != "en" || en.TituloOriginal != "studded bag" {

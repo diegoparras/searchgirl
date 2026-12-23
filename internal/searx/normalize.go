@@ -25,10 +25,9 @@ type Result struct {
 	Thumbnail string   `json:"thumbnail,omitempty"`
 	// Idioma marca un resultado de buscar en el mundo (código: zh, en...).
 	Idioma string `json:"idioma,omitempty"`
-	// TituloOriginal y ResumenOriginal guardan el texto en su idioma cuando
-	// Title y Snippet vienen traducidos al castellano.
-	TituloOriginal  string `json:"titulo_original,omitempty"`
-	ResumenOriginal string `json:"resumen_original,omitempty"`
+	// TituloOriginal guarda el título en su idioma cuando Title viene
+	// traducido al castellano. El resumen queda siempre como estaba.
+	TituloOriginal string `json:"titulo_original,omitempty"`
 }
 
 type InfoboxLink struct {

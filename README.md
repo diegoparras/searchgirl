@@ -87,21 +87,24 @@ sirve para medirlo (`searchgirl eval -orden modelo`).
 
 **Buscar en el mundo** (`mundo`, también en la herramienta `search` del MCP): traduce la búsqueda
 a otros idiomas, la hace con los motores de cada idioma (360search en chino, Yandex en ruso,
-Naver en coreano) y devuelve lo que encuentra traducido al castellano, mezclado con lo de
-siempre según el puntaje de SearXNG.
+Naver en coreano) y devuelve lo que encuentra con el título traducido al castellano, mezclado
+con lo de siempre según el puntaje de SearXNG. El resumen queda en su idioma.
 
 - `mundo=zh,en`: códigos separados por coma (`en`, `zh`, `ru`, `ko`, `ja`, `cs`, `de`, `fr`,
   `pt`, `it`); `mundo=1`: la lista de fábrica (`SEARCHGIRL_MUNDO_IDIOMAS`, `en,zh,ru,ko`). Un
   idioma igual al de la búsqueda se saltea.
-- Cada resultado de afuera trae `idioma`, y `titulo_original`/`resumen_original` con el texto
-  como estaba. `mundo_original=1` los deja sin traducir (más rápido).
+- Cada resultado de afuera trae `idioma` y `titulo_original` con el título como estaba.
+  `mundo_original=1` los deja sin traducir (más rápido).
+- Los títulos se traducen de a 10 por pedido al modelo: con un modelo local chico, 20 títulos con
+  su resumen no llegaban antes del corte de 60 s. Si una tanda falla, las otras siguen, y
+  `meta.aviso_mundo` dice "algunos títulos quedaron sin traducir".
 - `solo_mundo=1` devuelve sólo los de afuera (lo usa la página, que los suma cuando se toca el
   aviso). Sólo en la primera página.
 - `meta.mundo` dice qué idiomas se consultaron y `meta.aviso_mundo` qué no se pudo hacer (sin
   modelo, el ritmo ocupado, más de `SEARCHGIRL_MUNDO_TIMEOUT`). La búsqueda de siempre vuelve
   igual.
 - Usa el modelo de la Respuesta IA para traducir: **con Claude, cada búsqueda con mundo se paga**
-  (un pedido para la búsqueda y uno por idioma); con Ollama es gratis. Cada idioma es una
+  (un pedido para la búsqueda y uno por cada 10 títulos); con Ollama es gratis. Cada idioma es una
   búsqueda más que pasa por el ritmo, y no usa motores pagos como Brave.
 - Las marcas y los nombres propios no se traducen: las palabras con mayúscula (salvo la primera)
   y lo que va entre comillas se agregan si el modelo las pierde. Para proteger una marca en
